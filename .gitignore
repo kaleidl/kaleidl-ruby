@@ -1,0 +1,21 @@
+# Cargo build trees
+target/
+tmp/
+
+# Built gems
+pkg/
+*.gem
+
+# Bundler
+.bundle/
+Gemfile.lock
+vendor/
+
+# Locally compiled rb-sys artifacts (the compile task output is never
+# tracked; lib/kaleidl.rb requires it after `rake compile`)
+lib/kaleidl/*.so
+lib/kaleidl/*.bundle
+lib/kaleidl/*.dylib
+lib/kaleidl/*.dll
+lib/kaleidl/*.dSYM
+*.dSYM

@@ -1,0 +1,6 @@
+# The extension's core dependency comes from a git rev
+# (kaleidl/kaleidl-rs); fetch through the git CLI so the user's git
+# configuration (credentials, url rewrites) applies, instead of
+# cargo's libgit2 ssh handling.
+[net]
+git-fetch-with-cli = true
