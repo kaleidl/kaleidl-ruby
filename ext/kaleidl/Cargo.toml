@@ -1,0 +1,21 @@
+[package]
+name = "kaleidl_ruby"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+description = "magnus Ruby extension for the kaleidl MN 112 labeling engine"
+repository = "https://github.com/kaleidl/kaleidl-ruby"
+publish = false
+
+# "cdylib" is what `gem install kaleidl` loads (the rb-sys compile task
+# turns it into lib/kaleidl/kaleidl.so; the crate keeps the historical
+# kaleidl_ruby name from the bindings it was ported out of, so it never
+# collides with the core `kaleidl` git dependency below).
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+magnus = "0.9"
+serde_json = "1"
+# The engine core, pinned to the fleet's kaleidl-rs main.
+kaleidl = { git = "https://github.com/kaleidl/kaleidl-rs", rev = "2ebd217c14d5245fe2c83b246701463f9415ef94" }

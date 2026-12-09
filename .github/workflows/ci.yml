@@ -1,0 +1,38 @@
+name: ci
+
+env:
+  # The vendored vectors/ directory must stay byte-exact against this
+  # kaleidl-testsuite tag (diffed below).
+  TESTSUITE_REF: v0.1.1
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rspec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      # rb-sys links the built test artifacts against libruby; the
+      # hosted-toolcache prefix is not on the loader path, so the
+      # runtime cannot open libruby.so without this.
+      - run: echo "LD_LIBRARY_PATH=$(ruby -e 'puts RbConfig::CONFIG["libdir"]')${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+      - name: Clone the kaleidl-testsuite at TESTSUITE_REF
+        run: |
+          git clone --quiet --depth 1 --branch "$TESTSUITE_REF" \
+            https://github.com/kaleidl/kaleidl-testsuite /tmp/kaleidl-testsuite
+      - name: Vendored vectors match the testsuite byte-for-byte
+        run: diff -r vectors /tmp/kaleidl-testsuite/vectors
+      - name: Install gem dependencies
+        run: bundle install
+      # Prove the rb-sys compile task builds the magnus extension.
+      - name: Compile the magnus extension (rb-sys compile task)
+        run: bundle exec rake compile
+      - name: Run the parity + surface suite
+        run: bundle exec rspec
