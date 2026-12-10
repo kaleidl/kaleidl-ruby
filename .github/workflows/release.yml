@@ -115,6 +115,11 @@ jobs:
         working-directory: pkg/
         run: |
           set -euo pipefail
+          # The exit comes AFTER the loop: an exit inside it would stop
+          # after the FIRST gem (0.1.10 shipped one platform gem and
+          # still went green). Accumulate failures like the parsanol-ruby
+          # release job; the idempotent-repush tolerance stays.
+          final_rc=0
           for f in *.gem; do
             push_out=$(gem push "$f" 2>&1) && rc=0 || rc=$?
             echo "$push_out"
@@ -122,5 +127,8 @@ jobs:
               echo "::notice title=Idempotent publish::$f already on rubygems.org; treating as success."
               continue
             fi
-            exit "$rc"
+            if [ "$rc" -ne 0 ]; then
+              final_rc="$rc"
+            fi
           done
+          exit "$final_rc"
