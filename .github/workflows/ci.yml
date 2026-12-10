@@ -59,8 +59,12 @@ jobs:
         run: bundle install
       # Prove the rb-sys compile task builds the magnus extension.
       - name: Compile the magnus extension (rb-sys compile task)
+        if: runner.os == 'Linux'
+        run: bundle exec rake compile
+      - name: Compile the magnus extension (mingw GNU target)
+        if: runner.os == 'Windows'
         run: bundle exec rake compile
         env:
-          RUST_TARGET: ${{ runner.os == 'Windows' && 'x86_64-pc-windows-gnu' || '' }}
+          RUST_TARGET: x86_64-pc-windows-gnu
       - name: Run the parity + surface suite
         run: bundle exec rspec
