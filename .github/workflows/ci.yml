@@ -16,9 +16,10 @@ jobs:
       fail-fast: false
       matrix:
         # The ubuntu leg is the primary gate; the windows leg exists
-        # only to prove the magnus extension builds with MSVC and the
-        # suite passes there (the release matrix ships x64-mingw-ucrt
-        # + aarch64-mingw-ucrt gems).
+        # only to prove the magnus extension builds natively on the
+        # hosted RubyInstaller ruby and the suite passes there (the
+        # release matrix ships x64-mingw-ucrt + aarch64-mingw-ucrt
+        # gems).
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults:
@@ -31,6 +32,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+      # Hosted RubyInstaller rubies are mingw-ucrt builds; rb-sys refuses
+      # to generate msvc bindings against mingw headers, so the windows
+      # leg pins the matching GNU target for the compile (the release
+      # cross-gems go through rb-sys-dock and never see this).
+      - name: Add the mingw GNU rust target (Windows)
+        if: runner.os == 'Windows'
+        run: rustup target add x86_64-pc-windows-gnu
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
@@ -52,5 +60,7 @@ jobs:
       # Prove the rb-sys compile task builds the magnus extension.
       - name: Compile the magnus extension (rb-sys compile task)
         run: bundle exec rake compile
+        env:
+          RUST_TARGET: ${{ runner.os == 'Windows' && 'x86_64-pc-windows-gnu' || '' }}
       - name: Run the parity + surface suite
         run: bundle exec rspec
