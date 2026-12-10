@@ -4,7 +4,7 @@ The kaleidl Ruby runtime: the **MN 112 (LADL) labeling engine** through a
 magnus extension over the [kaleidl-rs](https://github.com/kaleidl/kaleidl-rs)
 core. The gem is published as **`kaleidl`** on
 [rubygems.org](https://rubygems.org/gems/kaleidl) — the bare-name record
-continues from the pure-Ruby reference's 0.1.x line; 0.2.0 is the
+continues from the pure-Ruby reference's 0.1.x line; 0.1.9 is the
 magnus-backed native runtime.
 
 Every behavior (profile loading, tree walking, template rendering,

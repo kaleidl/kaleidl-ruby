@@ -2,7 +2,7 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
-## [0.2.0] - 2026-12-09
+## [0.1.9] - 2026-12-10
 
 ### Added
 
@@ -23,5 +23,6 @@ All notable changes to the `kaleidl` gem are documented here.
   tokenless Trusted Publishing release workflow (`release.yml`).
 
 The bare-name `kaleidl` gem record continues from the pure-Ruby
-reference's 0.1.x line (which ended at 0.1.8); 0.2.0 is the native
-rewrite, per the fleet scheme (engine 0.1 + the runtime increment).
+reference's 0.1.x line (which ended at 0.1.8); 0.1.9 is the first
+unused version on the record, per the fleet scheme (all runtimes at
+the fleet version 0.1.9).
