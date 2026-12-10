@@ -15,7 +15,9 @@
 //!   labels_hash = nil)` → a Hash mapping element id →
 //!   `{ "value" =>, "reference" =>, "hierarchical" =>, "sequence_value" =>,
 //!   "position" =>, "labeller_id" => }` (nilable fields → nil), where
-//!   the tree is `{ "id" =>, "type" =>, "context" =>, "children" => [ ... ] }`.
+//!   the tree is `{ "id" =>, "type" =>, "context" =>, "number" =>, "children" => [ ... ] }`
+//!   (`"number"` is optional: an explicit sequence value, such as an
+//!   author's "3bis", that takes no counter position).
 //! - `Kaleidl::Native.sequence_value(sequence_name_or_spec, position,
 //!   lookup_hash = nil)` → the rendered sequence value; a String names
 //!   a sequence (resolved through `lookup_hash` — the profile-declared
@@ -202,6 +204,7 @@ fn element_from_hash(ruby: &Ruby, hash: RHash) -> Result<Element, Error> {
             etype: string_field(hash, "type")?,
             context: optional_string_field(hash, "context")?,
             definition: optional_string_field(hash, "definition")?,
+            number: optional_string_field(hash, "number")?,
             children: Vec::new(),
         }),
     };
@@ -217,6 +220,7 @@ fn element_from_hash(ruby: &Ruby, hash: RHash) -> Result<Element, Error> {
         etype: string_field(hash, "type")?,
         context: optional_string_field(hash, "context")?,
         definition: optional_string_field(hash, "definition")?,
+        number: optional_string_field(hash, "number")?,
         children: parsed,
     })
 }

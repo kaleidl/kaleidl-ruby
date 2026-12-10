@@ -64,6 +64,16 @@ RSpec.describe Kaleidl::Engine do
 
       expect(got.to_h { |id, l| [id, l.value] }).to eq(want.transform_values { |v| v["assignment"] })
     end
+
+    it "uses an element's explicit number without taking a counter position" do
+      clause = ->(id, extra = {}) { { "id" => id, "type" => "clause", "context" => "ClauseContext" }.merge(extra) }
+      tree = { "id" => "doc", "type" => "document", "context" => "DocumentContext",
+               "children" => [clause.("c3"), clause.("c3bis", "number" => "3bis"), clause.("c4")] }
+
+      labels = Kaleidl::Engine.new(profile).label(tree).labels_by_element_id
+
+      expect(%w[c3 c3bis c4].map { |id| labels[id].sequence_value }).to eq(%w[1 3bis 2])
+    end
   end
 
   describe "#labels" do

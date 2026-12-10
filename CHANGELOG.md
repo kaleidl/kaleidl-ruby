@@ -2,6 +2,16 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Added
+
+- A tree element may carry `"number"`: an explicit sequence value (an
+  author's "3bis" or "0") that the engine uses verbatim. An all-digit
+  number also moves that element's counter, so the next sibling
+  follows on from it; any other value leaves the counter alone
+  (kaleidl/kaleidl-rs#19).
+
 ## [0.1.11] - 2026-12-10
 
 ### Fixed
