@@ -1,6 +1,6 @@
 [package]
 name = "kaleidl_ruby"
-version = "0.2.0"
+version = "0.1.9"
 edition = "2021"
 license = "MIT"
 description = "magnus Ruby extension for the kaleidl MN 112 labeling engine"
