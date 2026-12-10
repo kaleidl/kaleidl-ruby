@@ -12,17 +12,43 @@ on:
 
 jobs:
   rspec:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The ubuntu leg is the primary gate; the windows leg exists
+        # only to prove the magnus extension builds natively on the
+        # hosted RubyInstaller ruby and the suite passes there (the
+        # release matrix ships x64-mingw-ucrt + aarch64-mingw-ucrt
+        # gems).
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        # bash on both legs: the windows default shell (pwsh) would
+        # resolve `diff` to the Compare-Object cmdlet and read
+        # $TESTSUITE_REF as an unset PowerShell variable, so the
+        # steps below are pinned to a POSIX shell everywhere.
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+      # Hosted RubyInstaller rubies are mingw-ucrt builds; rb-sys refuses
+      # to generate msvc bindings against mingw headers, so the windows
+      # leg pins the matching GNU target for the compile (the release
+      # cross-gems go through rb-sys-dock and never see this).
+      - name: Add the mingw GNU rust target (Windows)
+        if: runner.os == 'Windows'
+        run: rustup target add x86_64-pc-windows-gnu
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
       # rb-sys links the built test artifacts against libruby; the
       # hosted-toolcache prefix is not on the loader path, so the
-      # runtime cannot open libruby.so without this.
-      - run: echo "LD_LIBRARY_PATH=$(ruby -e 'puts RbConfig::CONFIG["libdir"]')${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+      # runtime cannot open libruby.so without this. Windows needs no
+      # fix: the ucrt runtime resolves its own DLL next to ruby.exe.
+      - name: Put libruby on the loader path (Linux)
+        if: runner.os == 'Linux'
+        run: echo "LD_LIBRARY_PATH=$(ruby -e 'puts RbConfig::CONFIG["libdir"]')${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
       - name: Clone the kaleidl-testsuite at TESTSUITE_REF
         run: |
           git clone --quiet --depth 1 --branch "$TESTSUITE_REF" \
@@ -33,6 +59,12 @@ jobs:
         run: bundle install
       # Prove the rb-sys compile task builds the magnus extension.
       - name: Compile the magnus extension (rb-sys compile task)
+        if: runner.os == 'Linux'
         run: bundle exec rake compile
+      - name: Compile the magnus extension (mingw GNU target)
+        if: runner.os == 'Windows'
+        run: bundle exec rake compile
+        env:
+          RUST_TARGET: x86_64-pc-windows-gnu
       - name: Run the parity + surface suite
         run: bundle exec rspec
