@@ -2,6 +2,17 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.11] - 2026-12-10
+
+### Fixed
+
+- The prebuilt platform gems load: rb-sys-dock vendors the extension
+  per Ruby ABI (lib/kaleidl/<abi>/...), and the loader now tries the
+  per-ABI path first with the flat path as fallback (the parsanol-ruby
+  `native_load!` shim). The 0.1.10 platform gems are affected — until
+  this release, installers on those platforms should pin 0.1.9 (source
+  build) or use any 0.1.11+ gem.
+
 ## [0.1.10] - 2026-12-10
 
 ### Added
