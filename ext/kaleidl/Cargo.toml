@@ -18,4 +18,4 @@ crate-type = ["cdylib"]
 magnus = "0.9"
 serde_json = "1"
 # The engine core, pinned to the fleet's kaleidl-rs main.
-kaleidl = { git = "https://github.com/kaleidl/kaleidl-rs", rev = "2ebd217c14d5245fe2c83b246701463f9415ef94" }
+kaleidl = { git = "https://github.com/kaleidl/kaleidl-rs", rev = "a9f0c779af6f819eb197209e1bd1119cdfc91c6c" }
