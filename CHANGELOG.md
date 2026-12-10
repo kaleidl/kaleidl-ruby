@@ -2,6 +2,18 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.10] - 2026-12-10
+
+### Added
+
+- Prebuilt native gems for the supported platforms (the release
+  workflow's rb-sys-dock cross-gem matrix): installers no longer need a
+  Rust toolchain — each platform gem carries its compiled magnus
+  extension, while the plain ruby-platform gem stays a compile-on-
+  install source gem. The release workflow now builds one cross gem per
+  platform leg and pushes all gems (source + platform) to rubygems.org
+  through the existing Trusted Publishing credentials action.
+
 ## [0.1.9] - 2026-12-10
 
 ### Added

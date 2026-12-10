@@ -8,35 +8,114 @@ name: release
 # the kaleidl gem record points at this repository, this workflow
 # filename (release.yml) and a blank environment. Versions are bumped
 # by maintainers before dispatching.
+#
+# The build matrix cross-compiles the magnus extension per platform
+# through rb-sys-dock (oxidize-rb/actions/cross-gem) and uploads one
+# prebuilt `pkg/kaleidl-<version>-<platform>.gem` per leg — installers
+# of a platform gem need no Rust toolchain. The release job packages
+# the plain ruby-platform SOURCE gem (compile on install) alongside and
+# pushes every pkg/*.gem to rubygems.org.
 
 on:
   workflow_dispatch:
+
+# ONE release at a time — fixed group so duplicate dispatches serialize
+# (a duplicate QUEUES behind an in-flight publish instead of racing it
+# into a half-published gem; the parsanol-ruby lesson).
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   id-token: write
 
 jobs:
-  publish:
+  ci-data:
+    name: Fetch CI data
     runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.fetch.outputs.result }}
     steps:
       - uses: actions/checkout@v7
+
+      # The cross-gem build runs plain `cargo rustc`, which re-resolves
+      # and rewrites the lock whenever the ext manifest's floor outpaces
+      # the committed lock. Fail early instead of silently floating the
+      # shipped engine (the parsanol-ruby#205 pattern).
       - uses: dtolnay/rust-toolchain@stable
+      - name: Assert the ext lock is consistent with the manifests
+        run: cargo metadata --locked --format-version 1 > /dev/null
+
+      - id: fetch
+        uses: oxidize-rb/actions/fetch-ci-data@v1
+        with:
+          supported-ruby-platforms: |
+            exclude: [x64-mingw32]
+          stable-ruby-versions: |
+            only: [3.2, 3.3, 3.4, 4.0]
+
+  build:
+    name: Cross-build gems
+    needs: ci-data
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby-platform: ${{ fromJSON(needs.ci-data.outputs.result).supported-ruby-platforms }}
+    steps:
+      - uses: actions/checkout@v7
+
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
+
+      - uses: oxidize-rb/actions/cross-gem@v1
+        id: cross-gem
+        with:
+          platform: ${{ matrix.ruby-platform }}
+          ruby-versions: "3.2,3.3,3.4,4.0"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cross-gem-${{ matrix.ruby-platform }}
+          path: pkg/*-${{ matrix.ruby-platform }}.gem
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
       - name: Install gem dependencies
         run: bundle install
-      # Prove the rb-sys compile task builds the extension before shipping.
-      - name: Compile the magnus extension (rb-sys compile task)
-        run: bundle exec rake compile
-      - name: Build the gem
-        run: bundle exec rake build
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cross-gem-*
+          merge-multiple: true
+          path: pkg/
+
+      # The plain ruby-platform gem: compile-on-install, binary-free.
+      - name: Package the source gem
+        run: bundle exec rake gem:native:any
+
+      - name: List built gems
+        run: ls -la pkg/
+
       - name: Configure RubyGems credentials (Trusted Publishing)
         uses: rubygems/configure-rubygems-credentials@v2.1.0
-      - name: Push the gem to rubygems.org
+
+      - name: Push the gems to rubygems.org
+        working-directory: pkg/
         run: |
           set -euo pipefail
-          for f in pkg/*.gem; do
+          for f in *.gem; do
             push_out=$(gem push "$f" 2>&1) && rc=0 || rc=$?
             echo "$push_out"
             if [ "$rc" -ne 0 ] && printf '%s' "$push_out" | grep -qiE 'already been pushed|Repushing of gem versions is not allowed'; then
