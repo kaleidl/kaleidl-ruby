@@ -15,7 +15,28 @@ module Kaleidl
   # The compiled magnus extension (Kaleidl::Native). All behavior lives
   # in the kaleidl-rs core it pins; this module converts Ruby ⇄ the
   # core's data model.
-  require "kaleidl/kaleidl_ruby"
+  #
+  # Two layouts carry it: platform gems vendor one prebuilt cdylib per
+  # Ruby ABI under lib/kaleidl/<x.y>/ (the rake-compiler content-
+  # addressable cross-gem layout), while the source gem's compile-on-
+  # install drops it flat as lib/kaleidl/kaleidl_ruby.<so|bundle>. Try
+  # the ABI path first, then the flat one (the parsanol-ruby native_load!
+  # pattern). There is no pure-Ruby fallback — the native engine IS the
+  # runtime — so name the missing piece when neither resolves.
+  begin
+    ruby_abi = RUBY_VERSION.split(".").take(2).join(".")
+    require "kaleidl/#{ruby_abi}/kaleidl_ruby"
+  rescue LoadError
+    begin
+      require "kaleidl/kaleidl_ruby"
+    rescue LoadError
+      raise LoadError,
+            "kaleidl: no native extension for Ruby #{RUBY_VERSION} " \
+            "(no prebuilt lib/kaleidl/#{ruby_abi}/kaleidl_ruby and no " \
+            "compiled lib/kaleidl/kaleidl_ruby — install the gem for " \
+            "your platform, or a supported Ruby 3.2-4.0)"
+    end
+  end
 
   class << self
     # Loads a profile from a file path (`.yaml`/`.yml` parse as YAML,
