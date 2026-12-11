@@ -1,83 +1,68 @@
-# kaleidl (Ruby runtime)
+# kaleidl (Ruby)
 
-The kaleidl Ruby runtime: the **MN 112 (LADL) labeling engine** through a
-magnus extension over the [kaleidl-rs](https://github.com/kaleidl/kaleidl-rs)
-core. The gem is published as **`kaleidl`** on
-[rubygems.org](https://rubygems.org/gems/kaleidl) — the bare-name record
-continues from the pure-Ruby reference's 0.1.x line; 0.1.9 is the
-magnus-backed native runtime.
+Kaleidl computes every clause, annex, figure, table, note and list label
+of your document from one declarative profile: describe once how your
+document family counts, walk your content tree through the engine, and
+read back every label and cross-reference string. The same profile gives
+the same labels in Ruby, Python, Rust and TypeScript.
 
-Every behavior (profile loading, tree walking, template rendering,
-sequence evaluation) lives in the pinned kaleidl-rs core; the Rust
-extension in `ext/kaleidl/` is a thin FFI shell that converts between
-Ruby values and the core's data model, and the `lib/` layer wraps it in
-Ruby-idiomatic classes.
+This gem is the Ruby runtime: a native extension
+([magnus](https://github.com/matsadler/magnus)) over the Rust core in
+[kaleidl-rs](https://github.com/kaleidl/kaleidl-rs). It implements MN 112,
+the published specification for document labeling (LADL), and continues
+the gem record of the original pure-Ruby implementation,
+[kaleidl/kaleidl](https://github.com/kaleidl/kaleidl).
 
 ## Installation
 
-```ruby
-gem "kaleidl"
+```sh
+gem install kaleidl
 ```
 
-The gem compiles the Rust extension at install time (rb-sys); a Rust
-toolchain is required.
+Prebuilt gems cover the major platforms (macOS, Linux, Windows, arm64 and
+x86_64) — no Rust toolchain needed. On an unsupported platform the source
+gem compiles the extension at install time.
 
 ## Usage
 
 ```ruby
 require "kaleidl"
 
-# Profile loading — .yaml/.yml parse as YAML, anything else as LML;
-# the returned Hash is { "instances" => [ { "name" =>, "type" =>,
-# "properties" => } ] }.
+# A profile says how your documents count (see the guide and examples).
+# `.yaml`/`.yml` load as YAML, anything else as LML.
 profile = Kaleidl.load_profile("iso_iec_label_style.yaml")
 
-# Labeling — walk a content tree; read each element's label.
+# An element carrying a `context` declares where a labeling scope
+# starts; descendants inherit the nearest one.
 tree = {
-  "id" => "doc-1", "type" => "std-document",
+  "id" => "doc", "type" => "document", "context" => "DocumentContext",
   "children" => [
-    { "id" => "sec-1", "type" => "clause", "context" => "std-clause" }
+    { "id" => "scope", "type" => "clause", "context" => "ClauseContext",
+      "children" => [
+        { "id" => "general", "type" => "subclause", "context" => "ClauseContext" }
+      ] }
   ]
 }
-engine = Kaleidl::Engine.new(profile).label(tree)
-engine.labels_by_element_id
-# => { "doc-1" => #<Kaleidl::Label value: "1", reference: "1", ...>,
-#      "sec-1" => #<Kaleidl::Label value: "1.1", ...> }
 
-# Sequences — by registry name, or by spec Hash; an optional lookup
-# table (the profile-declared sequence specs) is consulted before the
-# builtin MN 112 registry.
-Kaleidl.sequence_value("RomanUpperNumericSequence", 2)  # => "II"
-Kaleidl.lookup_sequence("AlphaUpperNumericSequence")     # => spec Hash
-
-# The raw extension surface is available as Kaleidl::Native
-# (load_profile / load_yaml / load_lml, Engine.label, sequence_value,
-# lookup_sequence, version).
+labels = Kaleidl::Engine.new(profile).label(tree).labels_by_element_id
+labels["scope"].value      # => "1"
+labels["scope"].reference  # => "Clause 1"
+labels["general"].value    # => "1.1"
 ```
 
-## Vector parity
+`value` is the label on the element; `reference` is how other elements
+cite it. Nested sections chain through their parents (`1.1`, `A.1.2`, …),
+and the label words switch language with a dictionary you pass to
+`Kaleidl::Engine.new(profile, labels)`.
 
-The `vectors/` directory is vendored byte-exact from
-[kaleidl-testsuite](https://github.com/kaleidl/kaleidl-testsuite)
-(`v0.1.1`); CI clones the tag and `diff -r`-gates the vendored copy,
-then the RSpec suite reproduces every expected labels map byte-exact
-over `{value, reference}` — the same golden parity the other runtimes
-drive. Reference: `TESTSUITE_REF` in `.github/workflows/ci.yml`.
+The same worked documents are run against every runtime on every change —
+the labels are identical across platforms.
 
-## Development
+## Links
 
-```sh
-bundle install
-bundle exec rake compile   # cargo-builds ext/kaleidl → lib/kaleidl/kaleidl_ruby.so
-bundle exec rspec
-```
-
-## Release
-
-`release.yml` is dispatch-only and tokenless: it publishes via
-rubygems.org Trusted Publishing (OIDC) against the publisher registered
-on the `kaleidl` gem record (repo `kaleidl/kaleidl-ruby`, workflow
-`release.yml`, blank environment).
+- [Playground](https://www.kaleidl.org/playground) — try a profile in the browser
+- [Guide](https://www.kaleidl.org/guide) — write your first profile
+- [Examples](https://github.com/kaleidl/kaleidl-testsuite) — shared profiles and worked documents
 
 ## License
 
