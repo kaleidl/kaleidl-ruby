@@ -65,14 +65,65 @@ RSpec.describe Kaleidl::Engine do
       expect(got.to_h { |id, l| [id, l.value] }).to eq(want.transform_values { |v| v["assignment"] })
     end
 
-    it "uses an element's explicit number without taking a counter position" do
-      clause = ->(id, extra = {}) { { "id" => id, "type" => "clause", "context" => "ClauseContext" }.merge(extra) }
-      tree = { "id" => "doc", "type" => "document", "context" => "DocumentContext",
-               "children" => [clause.("c3"), clause.("c3bis", "number" => "3bis"), clause.("c4")] }
+    # Mirrors the core's tests/explicit_number.rs: an explicit number is
+    # used verbatim as the sequence value, chains into the descendants'
+    # hierarchical labels, and an all-digit number moves the counter.
+    describe "explicit numbers" do
+      let(:clause) { ->(id, extra = {}) { { "id" => id, "type" => "clause", "context" => "ClauseContext" }.merge(extra) } }
 
-      labels = Kaleidl::Engine.new(profile).label(tree).labels_by_element_id
+      def doc(*children)
+        { "id" => "doc", "type" => "document", "context" => "DocumentContext", "children" => children }
+      end
 
-      expect(%w[c3 c3bis c4].map { |id| labels[id].sequence_value }).to eq(%w[1 3bis 2])
+      def labels_for(tree)
+        Kaleidl::Engine.new(profile).label(tree).labels_by_element_id
+      end
+
+      it "uses an explicit number verbatim without taking a counter position" do
+        tree = doc(clause.("c3"), clause.("c3bis", "number" => "3bis"), clause.("c4"))
+
+        labels = labels_for(tree)
+
+        expect(%w[c3 c3bis c4].map { |id| labels[id].sequence_value }).to eq(%w[1 3bis 2])
+        expect(labels["c3bis"].position).to be_nil
+        expect(labels["c3"].position).to eq(1)
+        expect(labels["c4"].position).to eq(2)
+      end
+
+      it "chains an explicit number into the descendants' hierarchical labels" do
+        bis = clause.("c3bis", "number" => "3bis").merge(
+          "children" => [{ "id" => "c3bis_1", "type" => "subclause", "context" => "ClauseContext" }]
+        )
+        tree = doc(bis)
+
+        labels = labels_for(tree)
+
+        expect(labels["c3bis_1"].hierarchical).to eq("3bis.1")
+        expect(labels["c3bis_1"].sequence_value).to eq("1")
+      end
+
+      it "lets an all-digit number move the counter (0 then 1; 10 then 11)" do
+        tree = doc(clause.("c0", "number" => "0"), clause.("c1"),
+                   clause.("c10", "number" => "10"), clause.("c11"))
+
+        labels = labels_for(tree)
+
+        expect(%w[c0 c1 c10 c11].map { |id| labels[id].sequence_value }).to eq(%w[0 1 10 11])
+        expect(labels["c0"].position).to be_nil
+        expect(labels["c10"].position).to be_nil
+        expect(labels["c1"].position).to eq(1)
+        expect(labels["c11"].position).to eq(11)
+      end
+
+      it "treats a null number like a missing one" do
+        tree = doc(clause.("c1", "number" => nil), clause.("c2"))
+
+        labels = labels_for(tree)
+
+        expect(%w[c1 c2].map { |id| labels[id].sequence_value }).to eq(%w[1 2])
+        expect(labels["c1"].position).to eq(1)
+        expect(labels["c2"].position).to eq(2)
+      end
     end
   end
 
