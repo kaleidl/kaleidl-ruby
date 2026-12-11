@@ -246,7 +246,7 @@ dependencies = [
 [[package]]
 name = "kaleidl"
 version = "0.1.10"
-source = "git+https://github.com/kaleidl/kaleidl-rs?rev=a9f0c779af6f819eb197209e1bd1119cdfc91c6c#a9f0c779af6f819eb197209e1bd1119cdfc91c6c"
+source = "git+https://github.com/kaleidl/kaleidl-rs?rev=b1fb5d8c10470bfec5289ae2047f6abee04385bc#b1fb5d8c10470bfec5289ae2047f6abee04385bc"
 dependencies = [
  "parsanol",
  "serde",

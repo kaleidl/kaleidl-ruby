@@ -14,7 +14,9 @@ module Kaleidl
       @labels_by_element_id = {}
     end
 
-    # Walks +tree+ — `{ "id" =>, "type" =>, "context" =>, "children" => [] }`
+    # Walks +tree+ — `{ "id" =>, "type" =>, "context" =>, "children" => [] }`,
+    # where an element may also carry `"number"`: an explicit sequence
+    # value (an author's "3bis") that takes no counter position
     # — and returns self; read the assignment through
     # {#labels_by_element_id}.
     def label(tree)
