@@ -16,6 +16,8 @@ VECTOR_SETS = [
    "list-levels-tree-labels.json", nil],
   ["iso_iec_label_style.yaml", "directives-rules-tree.json",
    "directives-rules-tree-labels.json", nil],
+  ["iso_iec_label_style.yaml", "explicit-number-tree.json",
+   "explicit-number-tree-labels.json", nil],
   ["vocab-label-style.yaml", "vocab-tree.json",
    "vocab-tree-labels.json", nil],
   ["vocab-label-style.yaml", "vocab-tree.json",

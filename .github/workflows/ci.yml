@@ -3,7 +3,9 @@ name: ci
 env:
   # The vendored vectors/ directory must stay byte-exact against this
   # kaleidl-testsuite tag (diffed below).
-  TESTSUITE_REF: v0.1.1
+  # v0.1.2, engine-verified against kaleidl-rs b1fb5d8 (the rev the
+  # core dependency in ext/kaleidl/Cargo.toml is pinned to).
+  TESTSUITE_REF: v0.1.2
 
 on:
   push:

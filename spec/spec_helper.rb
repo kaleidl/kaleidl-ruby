@@ -3,7 +3,7 @@
 require "json"
 require "kaleidl"
 
-# The vendored testsuite vectors (kaleidl/kaleidl-testsuite v0.1.1,
+# The vendored testsuite vectors (kaleidl/kaleidl-testsuite v0.1.2,
 # byte-exact — CI diffs this directory against the tagged clone).
 VECTORS = File.expand_path("../vectors", __dir__)
 

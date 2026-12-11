@@ -2,7 +2,7 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
-## [Unreleased]
+## [0.1.12] - 2026-12-11
 
 ### Added
 
@@ -11,6 +11,13 @@ All notable changes to the `kaleidl` gem are documented here.
   number also moves that element's counter, so the next sibling
   follows on from it; any other value leaves the counter alone
   (kaleidl/kaleidl-rs#19).
+- The testsuite's explicit-number vector set (document + expected
+  labels), wired into the parity suite.
+
+### Changed
+
+- The vendored vectors are at kaleidl-testsuite v0.1.2
+  (engine-verified against kaleidl-rs b1fb5d8).
 
 ## [0.1.11] - 2026-12-10
 
