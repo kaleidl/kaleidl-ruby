@@ -35,7 +35,9 @@ VECTOR_SETS = [
   ["gb_2020_label_style.yaml", "gb-terms-tree.json",
    "gb-terms-tree-labels.json", nil],
   ["jis_2019_label_style.yaml", "jis-tree.json",
-   "jis-tree-labels.json", nil]
+   "jis-tree-labels.json", nil],
+  ["numerals_2_label_style.yaml", "numerals-2-tree.json",
+   "numerals-2-tree-labels.json", nil]
 ].freeze
 
 RSpec.describe "golden-tree parity over the testsuite vectors" do

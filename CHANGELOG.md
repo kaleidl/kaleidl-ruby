@@ -2,6 +2,32 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.13] - 2026-12-12
+
+### Added
+
+- The fourteen amended built-in sequences, carried by the re-pinned
+  engine core (kaleidl-rs a9d4444, the MN 112 amendments
+  metanorma/docs#16 and #17): the enclosed numerals (`circled`,
+  `parenthesized`, `cjk_circled`), the positional numeral systems
+  (`thai`, `devanagari`, `bengali`, `khmer`, `lao`, `myanmar`,
+  `extended_arabic`), the additive letter-numeral traditions
+  (`armenian`, `georgian`, `ethiopic`) and the alteration-resistant
+  Chinese `chinese_ledger` numerals. Each answers to its MN 112
+  `...NumericSequence` class name and composes its traditional compound
+  forms past 10.
+- The testsuite's numerals-2 vector set (profile + document + expected
+  labels), wired into the parity suite.
+- A spec asserting the amended built-ins through the native engine: all
+  fourteen at position 1, their compound forms at 11, and the labelled
+  numerals-2 tree's own assignment values.
+
+### Changed
+
+- The engine core dependency is re-pinned to kaleidl-rs a9d4444 (was
+  b1fb5d8); the vendored vectors are at kaleidl-testsuite v0.1.3.
+- `TESTSUITE_REF` re-pinned to v0.1.3.
+
 ## [0.1.12] - 2026-12-11
 
 ### Added
