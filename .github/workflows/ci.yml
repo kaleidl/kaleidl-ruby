@@ -4,8 +4,8 @@ env:
   # The vendored vectors/ directory must stay byte-exact against this
   # kaleidl-testsuite tag (diffed below).
   # v0.1.4, engine-verified against the pinned core (kaleidl-rs
-  # bdcf7b4, which adds ChineseLedgerFinancialNumericSequence, the
-  # thirtieth built-in) — the financial-ledger tranche.
+  # c81f3f7, the Fluent-alignment core at 0.1.15) — the
+  # financial-ledger tranche.
   TESTSUITE_REF: v0.1.4
 
 on:

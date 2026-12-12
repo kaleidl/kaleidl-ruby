@@ -245,8 +245,8 @@ dependencies = [
 
 [[package]]
 name = "kaleidl"
-version = "0.1.12"
-source = "git+https://github.com/kaleidl/kaleidl-rs?rev=bdcf7b4d24fb86f38f6bbcbc8691558a5e54a876#bdcf7b4d24fb86f38f6bbcbc8691558a5e54a876"
+version = "0.1.15"
+source = "git+https://github.com/kaleidl/kaleidl-rs?rev=c81f3f731047827bfe41a3fe86377c96fac11f8c#c81f3f731047827bfe41a3fe86377c96fac11f8c"
 dependencies = [
  "parsanol",
  "serde",
@@ -256,7 +256,7 @@ dependencies = [
 
 [[package]]
 name = "kaleidl_ruby"
-version = "0.1.14"
+version = "0.1.15"
 dependencies = [
  "kaleidl",
  "magnus",
