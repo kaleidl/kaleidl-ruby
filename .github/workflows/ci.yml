@@ -3,8 +3,9 @@ name: ci
 env:
   # The vendored vectors/ directory must stay byte-exact against this
   # kaleidl-testsuite tag (diffed below).
-  # v0.1.3, engine-verified against kaleidl-rs a9d4444 (the rev the
-  # core dependency in ext/kaleidl/Cargo.toml is pinned to) — the
+  # v0.1.3, engine-verified against the pinned core (kaleidl-rs
+  # bdcf7b4, which adds the fifteenth built-in, the Chinese ledger
+  # financial form, and leaves these vectors unchanged) — the
   # numerals-2 tranche, the fourteen amended sequences.
   TESTSUITE_REF: v0.1.3
 
