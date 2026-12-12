@@ -25,10 +25,10 @@ module Kaleidl
   # runtime — so name the missing piece when neither resolves.
   begin
     ruby_abi = RUBY_VERSION.split(".").take(2).join(".")
-    require "kaleidl/#{ruby_abi}/kaleidl_ruby"
+    require File.expand_path("kaleidl/#{ruby_abi}/kaleidl_ruby", __dir__)
   rescue LoadError
     begin
-      require "kaleidl/kaleidl_ruby"
+      require File.expand_path("kaleidl/kaleidl_ruby", __dir__)
     rescue LoadError
       raise LoadError,
             "kaleidl: no native extension for Ruby #{RUBY_VERSION} " \
