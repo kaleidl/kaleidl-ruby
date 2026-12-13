@@ -5,6 +5,9 @@ module Kaleidl
   # reference's 0.1.x line; 0.1.9 is the magnus-backed native runtime.
   autoload :VERSION, "kaleidl/version"
 
+  # One element in the content tree — passed to {Kaleidl::Engine#label}.
+  autoload :ContentElement, "kaleidl/content_element"
+
   # One element's assigned label — {Kaleidl::Engine} resolves these.
   autoload :Label, "kaleidl/label"
 

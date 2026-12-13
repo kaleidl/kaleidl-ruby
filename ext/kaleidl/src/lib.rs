@@ -195,6 +195,46 @@ fn profile_from_hash(ruby: &Ruby, hash: RHash) -> Result<Profile, Error> {
     Ok(Profile { instances: list })
 }
 
+fn element_from_value(ruby: &Ruby, value: Value) -> Result<Element, Error> {
+    if let Ok(hash) = RHash::try_convert(value) {
+        return element_from_hash(ruby, hash);
+    }
+    let id_val: Value = value.funcall("id", ())?;
+    let id: String = if id_val.is_nil() {
+        String::new()
+    } else {
+        TryConvert::try_convert(id_val)?
+    };
+    let type_val: Value = value.funcall("type", ())?;
+    let etype: String = if type_val.is_nil() {
+        String::new()
+    } else {
+        TryConvert::try_convert(type_val)?
+    };
+    let context: Option<String> = TryConvert::try_convert(value.funcall::<_, _, Value>("context", ())?)?;
+    let definition: Option<String> = TryConvert::try_convert(value.funcall::<_, _, Value>("definition", ())?)?;
+    let number: Option<String> = TryConvert::try_convert(value.funcall::<_, _, Value>("number", ())?)?;
+    let children_val: Value = value.funcall("children", ())?;
+    let mut parsed = Vec::new();
+    if !children_val.is_nil() {
+        let children = RArray::try_convert(children_val)
+            .map_err(|_| engine_error(ruby, "element children must be an Array"))?;
+        parsed.reserve(children.len());
+        for index in 0..children.len() {
+            let child: Value = children.entry(index as isize)?;
+            parsed.push(element_from_value(ruby, child)?);
+        }
+    }
+    Ok(Element {
+        id,
+        etype,
+        context,
+        definition,
+        number,
+        children: parsed,
+    })
+}
+
 fn element_from_hash(ruby: &Ruby, hash: RHash) -> Result<Element, Error> {
     let children = match hash.get("children") {
         Some(value) if !value.is_nil() => RArray::try_convert(value)
@@ -211,9 +251,7 @@ fn element_from_hash(ruby: &Ruby, hash: RHash) -> Result<Element, Error> {
     let mut parsed = Vec::with_capacity(children.len());
     for index in 0..children.len() {
         let value: Value = children.entry(index as isize)?;
-        let child = RHash::try_convert(value)
-            .map_err(|_| engine_error(ruby, "element children must be Hashes"))?;
-        parsed.push(element_from_hash(ruby, child)?);
+        parsed.push(element_from_value(ruby, value)?);
     }
     Ok(Element {
         id: string_field(hash, "id")?,
@@ -315,11 +353,11 @@ pub fn load_lml(ruby: &Ruby, source: String) -> Result<RHash, Error> {
 pub fn label(
     ruby: &Ruby,
     profile: RHash,
-    tree: RHash,
+    tree: Value,
     labels: Option<RHash>,
 ) -> Result<RHash, Error> {
     let profile = profile_from_hash(ruby, profile)?;
-    let tree = element_from_hash(ruby, tree)?;
+    let tree = element_from_value(ruby, tree)?;
     let labels_map: HashMap<String, String> = match labels {
         None => HashMap::new(),
         Some(hash) => hash.to_hash_map().map_err(|err| engine_error(ruby, err))?,
@@ -336,11 +374,12 @@ pub fn label(
     Ok(out)
 }
 
-// `Engine.label(profile_hash, tree_hash, labels_hash = nil)` — Ruby
-// arity with the optional labels dictionary.
+// `Engine.label(profile_hash, tree, labels_hash = nil)` — Ruby arity
+// with the optional labels dictionary. The tree is a Hash (the JSON
+// document shape) or a `Kaleidl::ContentElement` instance.
 fn label_scan_args(ruby: &Ruby, args: &[Value]) -> Result<RHash, Error> {
     let args =
-        scan_args::<(RHash, RHash), (Option<RHash>,), (), (), (), ()>(args)?;
+        scan_args::<(RHash, Value), (Option<RHash>,), (), (), (), ()>(args)?;
     let (profile, tree) = args.required;
     let (labels,) = args.optional;
     label(ruby, profile, tree, labels)
