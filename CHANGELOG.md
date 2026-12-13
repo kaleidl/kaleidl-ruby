@@ -2,6 +2,47 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.16] - 2026-12-13
+
+### Added
+
+- `Kaleidl::ContentElement`: the typed content element the engine
+  labels — `id`, `type`, `context` (alias `label_context`),
+  `definition`, `number`, `children`, with `add_child` and a
+  depth-first `Enumerable#each`. `Engine#label` accepts it natively
+  (the magnus extension reads its attributes directly) and keeps
+  accepting Hash trees for JSON-parsed documents (#21).
+
+### Fixed
+
+- The native extension loader anchors both `require` paths to
+  `__dir__`: a checkout with only the flat `lib/kaleidl/kaleidl_ruby`
+  no longer silently loads an installed platform gem's older
+  extension through `$LOAD_PATH` (#19).
+
+## [0.1.15] - 2026-12-13
+
+### Changed
+
+- The Fluent catalog semantics aligned with the core
+  (metanorma/docs#25): an unknown variable renders the sigil literal
+  `{$name}`, the labeller bindings render empty when unbound — carried
+  by the re-pinned engine core (kaleidl-rs c81f3f7, 0.1.15).
+
+## [0.1.14] - 2026-12-12
+
+### Added
+
+- `ChineseLedgerFinancialNumericSequence` (metanorma/docs#23), the
+  financial-instrument form of the Chinese ledger numerals — 10 壹拾,
+  11 壹拾壹, 105 壹佰零伍, 1010 壹仟零壹拾 — carried by the re-pinned
+  engine core (kaleidl-rs bdcf7b4) over the 10^4-group CJK composer.
+
+### Changed
+
+- Vectors at kaleidl/kaleidl-testsuite v0.1.4 (the ledger-financial
+  set); CI pins `TESTSUITE_REF` v0.1.4.
+
 ## [0.1.13] - 2026-12-12
 
 ### Added
