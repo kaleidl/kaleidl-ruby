@@ -34,15 +34,19 @@ profile = Kaleidl.load_profile("iso_iec_label_style.yaml")
 
 # An element carrying a `context` declares where a labeling scope
 # starts; descendants inherit the nearest one.
-tree = {
-  "id" => "doc", "type" => "document", "context" => "DocumentContext",
-  "children" => [
-    { "id" => "scope", "type" => "clause", "context" => "ClauseContext",
-      "children" => [
-        { "id" => "general", "type" => "subclause", "context" => "ClauseContext" }
-      ] }
+tree = Kaleidl::ContentElement.new(
+  id: "doc", type: "document", context: "DocumentContext",
+  children: [
+    Kaleidl::ContentElement.new(
+      id: "scope", type: "clause", context: "ClauseContext",
+      children: [
+        Kaleidl::ContentElement.new(
+          id: "general", type: "subclause", context: "ClauseContext"
+        )
+      ]
+    )
   ]
-}
+)
 
 labels = Kaleidl::Engine.new(profile).label(tree).labels_by_element_id
 labels["scope"].value      # => "1"
