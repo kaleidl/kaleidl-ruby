@@ -6,7 +6,7 @@ env:
   # v0.1.4, engine-verified against the pinned core (kaleidl-rs
   # c81f3f7, the Fluent-alignment core at 0.1.15) — the
   # financial-ledger tranche.
-  TESTSUITE_REF: v0.1.4
+  TESTSUITE_REF: v0.1.5
 
 on:
   push:

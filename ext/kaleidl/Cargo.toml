@@ -1,6 +1,6 @@
 [package]
 name = "kaleidl_ruby"
-version = "0.1.16"
+version = "0.1.17"
 edition = "2021"
 license = "MIT"
 description = "magnus Ruby extension for the kaleidl MN 112 labeling engine"
@@ -18,4 +18,4 @@ crate-type = ["cdylib"]
 magnus = "0.9"
 serde_json = "1"
 # The engine core, pinned to the fleet's kaleidl-rs main.
-kaleidl = { git = "https://github.com/kaleidl/kaleidl-rs", rev = "c81f3f731047827bfe41a3fe86377c96fac11f8c" }
+kaleidl = { git = "https://github.com/kaleidl/kaleidl-rs", rev = "7198304d0b2c1c410fbeb7ff669fb72b460060bf" }
