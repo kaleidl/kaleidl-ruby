@@ -2,6 +2,23 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.18] - 2026-12-15
+
+### Changed
+
+- The Fluent catalog layer is the **rhoella engine** 0.3 (rubygems
+  `rhoella` + its `rhoella-cldr` data package): selectors resolve
+  exact matches first, then the CLDR cardinal plural category of an
+  integer value under the catalog's reserved `_locale` (default
+  "en"), then the default arm — the hand-rolled selector pre-pass and
+  `Kaleidl::Plural` are deleted. Carried by the re-pinned engine core
+  (kaleidl-rs 5210bcd, whose catalog layer delegates to the rhoella
+  crate).
+- The catalog nesting bound counts from the entry pattern — a
+  six-message chain renders, a seventh refuses.
+- Vectors at kaleidl/kaleidl-testsuite v0.1.6 (the cldr-plurals-tree
+  set); CI pins `TESTSUITE_REF` v0.1.6.
+
 ## [0.1.16] - 2026-12-13
 
 ### Added
