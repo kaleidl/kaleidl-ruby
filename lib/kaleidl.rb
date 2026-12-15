@@ -2,7 +2,8 @@
 
 module Kaleidl
   # Fleet scheme: the bare-name gem record continues from the pure-Ruby
-  # reference's 0.1.x line; 0.1.9 is the magnus-backed native runtime.
+  # reference's 0.1.x line; the magnus-backed native runtime began at
+  # 0.1.9 and continues in lockstep with the fleet.
   autoload :VERSION, "kaleidl/version"
 
   # One element in the content tree — passed to {Kaleidl::Engine#label}.
