@@ -37,7 +37,13 @@ VECTOR_SETS = [
   ["jis_2019_label_style.yaml", "jis-tree.json",
    "jis-tree-labels.json", nil],
   ["numerals_2_label_style.yaml", "numerals-2-tree.json",
-   "numerals-2-tree-labels.json", nil]
+   "numerals-2-tree-labels.json", nil],
+  ["chinese_ledger_financial_label_style.yaml", "ledger-financial-tree.json",
+   "ledger-financial-tree-labels.json", nil],
+  ["i18n_sota_label_style.yaml", "i18n-sota-tree.json",
+   "i18n-sota-tree-labels.json", "i18n-sota-labels.json"],
+  ["cldr_plurals_label_style.yaml", "cldr-plurals-tree.json",
+   "cldr-plurals-tree-labels.json", "cldr-plurals-labels.json"]
 ].freeze
 
 RSpec.describe "golden-tree parity over the testsuite vectors" do
