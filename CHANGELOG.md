@@ -2,6 +2,16 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- The engine core re-pins to kaleidl-rs 65f2a99, which enforces the
+  MN 112 "Validation" rejection list in the profile loaders: wrong
+  schema or missing/extra keys, duplicate instance names, unknown
+  model types, malformed or unresolved references, YAML aliases or
+  custom tags, and repeated mapping keys.
+
 ## [0.1.19] - 2026-12-16
 
 ### Added
