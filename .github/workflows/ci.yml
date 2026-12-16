@@ -52,12 +52,19 @@ jobs:
       - name: Put libruby on the loader path (Linux)
         if: runner.os == 'Linux'
         run: echo "LD_LIBRARY_PATH=$(ruby -e 'puts RbConfig::CONFIG["libdir"]')${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
-      - name: Clone the kaleidl-testsuite at TESTSUITE_REF
-        run: |
-          git clone --quiet --depth 1 --branch "$TESTSUITE_REF" \
-            https://github.com/kaleidl/kaleidl-testsuite /tmp/kaleidl-testsuite
+      - name: Check out the rhoella-cldr data package (the CLDR plural tables)
+        uses: actions/checkout@v7
+        with:
+          repository: rhoella/rhoella-cldr
+          path: rhoella-cldr
+      - name: Check out the kaleidl-testsuite at $TESTSUITE_REF
+        uses: actions/checkout@v7
+        with:
+          repository: kaleidl/kaleidl-testsuite
+          ref: ${{ env.TESTSUITE_REF }}
+          path: kaleidl-testsuite
       - name: Vendored vectors match the testsuite byte-for-byte
-        run: diff -r vectors /tmp/kaleidl-testsuite/vectors
+        run: diff -r vectors kaleidl-testsuite/vectors
       - name: Install gem dependencies
         run: bundle install
       # Prove the rb-sys compile task builds the magnus extension.
@@ -71,3 +78,5 @@ jobs:
           RUST_TARGET: x86_64-pc-windows-gnu
       - name: Run the parity + surface suite
         run: bundle exec rspec
+        env:
+          RHOELLA_CLDR_DATA: ${{ github.workspace }}/rhoella-cldr/data
