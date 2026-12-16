@@ -2,6 +2,26 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Added
+
+- `Labeller.hierarchical_separator` and the `%h` hierarchical-path
+  placeholder (MN 112 "Hierarchical paths"): the separator written
+  between a labeller's value and a descendant's value when the
+  hierarchical path extends it (default `.`), and the placeholder
+  rendering that path. A lettered-part scheme declares `" "` and gets
+  the mixed ancestor join "A 1", "A 1.1".
+- Vectors at kaleidl/kaleidl-testsuite v0.1.7 (the mixed-join-tree
+  set); CI pins `TESTSUITE_REF` v0.1.7.
+
+### Fixed
+
+- The magnus extension re-pins the engine core to kaleidl-rs a8be967
+  (the mixed-join core).
+- The golden parity suite runs the newest vector sets — ledger-financial,
+  i18n-sota and cldr-plurals — against the vendored vector snapshot.
+
 ## [0.1.18] - 2026-12-15
 
 ### Changed
