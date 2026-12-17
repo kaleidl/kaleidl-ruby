@@ -6,6 +6,10 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ### Changed
 
+- The engine core re-pins to kaleidl-rs 9078f49, whose unified LML
+  grammar artifact accepts the lutaml-lml `isa Type;` body statement
+  form alongside the MN 112 `instance Name < Type` and `Type "Name"`
+  headers.
 - The engine core re-pins to kaleidl-rs ca9db5a: it enforces the
   MN 112 "Validation" rejection list in the profile loaders (wrong
   schema or missing/extra keys, duplicate instance names, unknown
