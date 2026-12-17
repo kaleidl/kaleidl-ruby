@@ -62,6 +62,14 @@ and the label words switch language with a dictionary you pass to
 The same worked documents are run against every runtime on every change —
 the labels are identical across platforms.
 
+## Profile validation
+
+`Kaleidl.load_yaml` and `Kaleidl.load_lml` enforce the MN 112
+"Validation" clause: a realization is rejected at load for invalid
+syntax, a wrong or missing `schema` or required key, duplicate instance
+names, unknown model types, malformed or unresolved `{ref:}` references,
+YAML aliases or custom tags, and repeated mapping keys.
+
 ## Links
 
 - [Playground](https://www.kaleidl.org/playground) — try a profile in the browser
