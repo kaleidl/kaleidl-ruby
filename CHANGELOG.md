@@ -6,6 +6,9 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ### Changed
 
+- The engine core re-pins to kaleidl-rs 4b0a42e, whose LML grammar
+  accepts negative integers (descending sequence increments, negative
+  condition thresholds).
 - The engine core re-pins to kaleidl-rs 9078f49, whose unified LML
   grammar artifact accepts the lutaml-lml `isa Type;` body statement
   form alongside the MN 112 `instance Name < Type` and `Type "Name"`
