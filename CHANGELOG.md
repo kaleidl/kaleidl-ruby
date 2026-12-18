@@ -6,6 +6,8 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ### Changed
 
+- The engine core re-pins to kaleidl-rs b81782c, whose LML grammar
+  limits the `definition` shorthand to the `definition` key.
 - The engine core re-pins to kaleidl-rs 4b0a42e, whose LML grammar
   accepts negative integers (descending sequence increments, negative
   condition thresholds).
