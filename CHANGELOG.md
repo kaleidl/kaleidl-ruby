@@ -2,10 +2,21 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
-## [Unreleased]
+## [0.1.20] - 2026-12-18
+
+### Added
+
+- `Labeller.parent_separator`: the separator between the parent's
+  hierarchical path and this labeller's own value, so figures and
+  subfigures read "1-1", "1-1-1" while clauses stay dotted (the default
+  is unchanged).
+- The `parent-separator` vector set (`parent_separator_label_style`,
+  `parent-separator-tree`); CI pins `TESTSUITE_REF` v0.1.8.
 
 ### Changed
 
+- The engine core re-pins to kaleidl-rs f4194ae, which implements
+  `parent_separator`.
 - The engine core re-pins to kaleidl-rs 958b253, whose LML grammar
   allows whitespace and comments around `ref:` tokens.
 - The engine core re-pins to kaleidl-rs 12600bd, whose LML grammar

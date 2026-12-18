@@ -45,7 +45,9 @@ VECTOR_SETS = [
   ["cldr_plurals_label_style.yaml", "cldr-plurals-tree.json",
    "cldr-plurals-tree-labels.json", "cldr-plurals-labels.json"],
   ["mixed_join_label_style.yaml", "mixed-join-tree.json",
-   "mixed-join-tree-labels.json", nil]
+   "mixed-join-tree-labels.json", nil],
+  ["parent_separator_label_style.yaml", "parent-separator-tree.json",
+   "parent-separator-tree-labels.json", nil]
 ].freeze
 
 RSpec.describe "golden-tree parity over the testsuite vectors" do
