@@ -6,6 +6,8 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ### Changed
 
+- The engine core re-pins to kaleidl-rs 958b253, whose LML grammar
+  allows whitespace and comments around `ref:` tokens.
 - The engine core re-pins to kaleidl-rs 12600bd, whose LML grammar
   accepts integer array items.
 - The engine core re-pins to kaleidl-rs b81782c, whose LML grammar
