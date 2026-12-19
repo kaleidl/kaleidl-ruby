@@ -2,6 +2,13 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- Vectors synced to kaleidl-testsuite v0.1.9 (the
+  `isa_syntax_label_style` profile pair); CI pins `TESTSUITE_REF` v0.1.9.
+
 ## [0.1.20] - 2026-12-18
 
 ### Added

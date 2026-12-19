@@ -3,9 +3,9 @@ name: ci
 env:
   # The vendored vectors/ directory must stay byte-exact against this
   # kaleidl-testsuite tag (diffed below).
-  # v0.1.8, engine-verified against the pinned core (kaleidl-rs f4194ae,
-  # the parent-separator core) — the parent-separator tranche.
-  TESTSUITE_REF: v0.1.8
+  # v0.1.9, engine-verified against the pinned core (kaleidl-rs f4194ae,
+  # the parent-separator core) — the isa-syntax conformance profile.
+  TESTSUITE_REF: v0.1.9
 
 on:
   push:
