@@ -18,6 +18,11 @@ name: release
 
 on:
   workflow_dispatch:
+    inputs:
+      yank_version:
+        description: "Yank this version instead of building/publishing (e.g. 0.1.22)"
+        required: false
+        default: ""
 
 # ONE release at a time — fixed group so duplicate dispatches serialize
 # (a duplicate QUEUES behind an in-flight publish instead of racing it
@@ -30,8 +35,24 @@ permissions:
   id-token: write
 
 jobs:
+  yank:
+    name: Yank a published version
+    if: ${{ inputs.yank_version != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - name: Configure RubyGems credentials (Trusted Publishing)
+        uses: rubygems/configure-rubygems-credentials@v2.1.0
+
+      - name: Yank the version
+        run: gem yank kaleidl -v "${{ inputs.yank_version }}"
+
   ci-data:
     name: Fetch CI data
+    if: ${{ inputs.yank_version == '' }}
     runs-on: ubuntu-latest
     outputs:
       result: ${{ steps.fetch.outputs.result }}
@@ -56,6 +77,7 @@ jobs:
 
   build:
     name: Cross-build gems
+    if: ${{ inputs.yank_version == '' }}
     needs: ci-data
     runs-on: ubuntu-latest
     strategy:
@@ -83,6 +105,7 @@ jobs:
 
   release:
     name: Release
+    if: ${{ inputs.yank_version == '' }}
     needs: build
     runs-on: ubuntu-latest
     steps:
