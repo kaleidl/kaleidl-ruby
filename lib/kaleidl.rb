@@ -53,17 +53,17 @@ module Kaleidl
     # Loads a profile from a file path (`.yaml`/`.yml` parse as YAML,
     # anything else as the LML realization) → {Kaleidl::Profile}.
     def load_profile(path)
-      Profile.from_native(Native.load_profile(path.to_s))
+      Native.load_profile(path.to_s)
     end
 
     # Parses a YAML profile source string → {Kaleidl::Profile}.
     def load_yaml(source)
-      Profile.from_native(Native.load_yaml(source.to_s))
+      Native.load_yaml(source.to_s)
     end
 
     # Parses an LML profile source string → {Kaleidl::Profile}.
     def load_lml(source)
-      Profile.from_native(Native.load_lml(source.to_s))
+      Native.load_lml(source.to_s)
     end
 
     # Evaluates a sequence model at a 1-based +position+; +sequence+ is

@@ -11,22 +11,8 @@ module Kaleidl
     attr_reader :instances
 
     def initialize(instances)
-      @instances = instances.map do |entry|
-        next entry if entry.is_a?(Instance)
-
-        Instance.new(
-          name: entry["name"] || entry[:name],
-          type: entry["type"] || entry[:type],
-          properties: entry["properties"] || entry[:properties] || {}
-        )
-      end
+      @instances = instances.to_a
       @by_name = @instances.to_h { |instance| [instance.name, instance] }
-    end
-
-    # Builds a profile from the native loaders' Hash
-    # (`{ "instances" => [ { "name", "type", "properties" }, ... ] }`).
-    def self.from_native(hash)
-      new(hash["instances"] || [])
     end
 
     # The instance named +name+, or nil.
