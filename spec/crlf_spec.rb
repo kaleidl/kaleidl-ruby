@@ -44,10 +44,10 @@ RSpec.describe "Kaleidl.load_profile on CRLF input" do
 
   it "leaves no carriage return in a mapped definition value" do
     profile = load_profile_source(lf_source.gsub("\n", "\r\n"))
-    labeller = profile["instances"].find { |entry| entry["name"] == "ClauseLabeller" }
+    labeller = profile.labeller("ClauseLabeller")
 
-    expect(labeller["properties"]["definition"]).to eq("one line")
-    expect(labeller["properties"]["definition"]).not_to include("\r")
+    expect(labeller.properties["definition"]).to eq("one line")
+    expect(labeller.properties["definition"]).not_to include("\r")
   end
 
   it "parses a CRLF LML source string identically to its LF twin" do

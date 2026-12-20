@@ -7,15 +7,16 @@ RSpec.describe "Kaleidl loaders" do
   let(:iso_lml) { File.join(VECTORS, "profiles", "iso_iec_label_style.lml") }
 
   describe ".load_profile" do
-    it "loads a YAML profile path into the instance Hash" do
+    it "loads a YAML profile path into a typed Profile" do
       profile = Kaleidl.load_profile(iso_yaml)
-      instances = profile["instances"]
 
-      expect(instances).to be_an(Array)
-      expect(instances).not_to be_empty
-      instances.each do |entry|
-        expect(entry.keys).to include("name", "type", "properties")
-        expect(entry["type"]).to be_a(String)
+      expect(profile).to be_a(Kaleidl::Profile)
+      expect(profile.instances).not_to be_empty
+      profile.instances.each do |instance|
+        expect(instance).to be_a(Kaleidl::Instance)
+        expect(instance.name).to be_a(String)
+        expect(instance.type).to be_a(String)
+        expect(instance.properties).to be_a(Hash)
       end
     end
 

@@ -62,6 +62,35 @@ and the label words switch language with a dictionary you pass to
 The same worked documents are run against every runtime on every change —
 the labels are identical across platforms.
 
+## Working with profiles
+
+The loaders return a `Kaleidl::Profile` — the profile's instance table as
+typed `Kaleidl::Instance` records (`name`, `type`, `properties`), with the
+named lookups the fleet's runtimes and ports expose:
+
+```ruby
+profile = Kaleidl.load_profile("iso_iec_label_style.lml")
+
+profile.instances                    # => [Kaleidl::Instance, ...]
+profile.instance("ClauseLabeller")   # => the instance by name (or nil)
+profile.style                        # => the LabelStyle instance
+profile.labeller("ClauseLabeller")   # => Labeller / LabelContext / LabelTemplate / ...
+profile.labeller_by_id("clause_labeller")
+profile.context("DocumentContext")
+profile.template("ClauseLabelTemplate")
+profile.sequence("DecimalNumericSequence")
+profile.element("..."), profile.label("...")
+profile.labeller_names, profile.context_names,
+profile.template_names, profile.sequence_names
+
+labeller = profile.labeller("ClauseLabeller")
+labeller.properties["id"]            # => "clause_labeller"
+labeller.ref("sequence")             # => "DecimalNumericSequence" (unwraps ref:)
+labeller.refs("template")            # => ["ClauseLabelTemplate"]
+```
+
+`Kaleidl::Engine.new(profile)` takes the `Profile` directly.
+
 ## Profile validation
 
 `Kaleidl.load_yaml` and `Kaleidl.load_lml` enforce the MN 112

@@ -9,6 +9,13 @@ module Kaleidl
   # One element in the content tree — passed to {Kaleidl::Engine#label}.
   autoload :ContentElement, "kaleidl/content_element"
 
+  # One instance of a loaded profile (name, type, properties).
+  autoload :Instance, "kaleidl/instance"
+
+  # A loaded LADL profile: the instance table with the typed lookups
+  # and name listings.
+  autoload :Profile, "kaleidl/profile"
+
   # One element's assigned label — {Kaleidl::Engine} resolves these.
   autoload :Label, "kaleidl/label"
 
@@ -44,20 +51,19 @@ module Kaleidl
 
   class << self
     # Loads a profile from a file path (`.yaml`/`.yml` parse as YAML,
-    # anything else as the LML realization) →
-    # `{ "instances" => [ { "name" =>, "type" =>, "properties" => } ] }`.
+    # anything else as the LML realization) → {Kaleidl::Profile}.
     def load_profile(path)
-      Native.load_profile(path.to_s)
+      Profile.from_native(Native.load_profile(path.to_s))
     end
 
-    # Parses a YAML profile source string → the loader's instance Hash.
+    # Parses a YAML profile source string → {Kaleidl::Profile}.
     def load_yaml(source)
-      Native.load_yaml(source.to_s)
+      Profile.from_native(Native.load_yaml(source.to_s))
     end
 
-    # Parses an LML profile source string → the loader's instance Hash.
+    # Parses an LML profile source string → {Kaleidl::Profile}.
     def load_lml(source)
-      Native.load_lml(source.to_s)
+      Profile.from_native(Native.load_lml(source.to_s))
     end
 
     # Evaluates a sequence model at a 1-based +position+; +sequence+ is

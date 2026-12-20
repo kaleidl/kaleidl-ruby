@@ -2,6 +2,26 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Added
+
+- `Kaleidl::Profile` and `Kaleidl::Instance`: the loaders return a typed
+  profile instead of the loader Hash — `profile.instances` are `Instance`
+  records (`name`, `type`, `properties`, `ref(key)`, `refs(key)`),
+  `profile.style` and the `labeller` / `labeller_by_id` / `context` /
+  `template` / `sequence` / `element` / `label` lookups plus the
+  `labeller_names` / `context_names` / `template_names` /
+  `sequence_names` listings; `Kaleidl::Engine.new` accepts the Profile
+  directly.
+
+### Changed
+
+- The engine core pin moves to kaleidl-rs `decd268`: the sealed LML grammar
+  artifact is re-vendored from the parsanol/grammars `ladl` flavor (the MN
+  112 LADL labeling-profile realization), grammar `Ladl`, parsanol 1.8.18.2,
+  artifact `sha256:96883b51d784aafc914a7cc1cfe0e5635382946a8ad27c972eb4370e5cb1d479`.
+
 ## [0.1.23] - 2026-12-19
 
 ### Changed
