@@ -1,15 +1,16 @@
 # frozen_string_literal: true
 
 module Kaleidl
-  # The MN 112 labeling engine: a profile (the Hash the loaders return)
-  # plus an optional element-id → label-text table walks a content tree
-  # and assigns each element its {Label}.
+  # The MN 112 labeling engine: a profile plus an optional
+  # element-id → label-text table walks a content tree and assigns
+  # each element its {Label}.
   class Engine
-    # +profile+ is the loader's instance Hash; +labels+ the optional
-    # element-id → label-text table (language selection, as in the
-    # `-fr` vector runs).
+    # +profile+ is a {Kaleidl::Profile} (the loaders' return value) or
+    # the native loader Hash; +labels+ the optional element-id →
+    # label-text table (language selection, as in the `-fr` vector
+    # runs).
     def initialize(profile, labels = {})
-      @profile = profile
+      @profile = profile.is_a?(Profile) ? profile.to_h : profile
       @labels = labels || {}
       @labels_by_element_id = {}
     end
