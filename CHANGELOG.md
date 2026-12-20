@@ -14,6 +14,12 @@ All notable changes to the `kaleidl` gem are documented here.
   `labeller_names` / `context_names` / `template_names` /
   `sequence_names` listings; `Kaleidl::Engine.new` accepts the Profile
   directly.
+- The native tier returns the typed objects directly:
+  `Kaleidl::Native.load_profile` / `load_yaml` / `load_lml` build the
+  `Kaleidl::Profile` of `Kaleidl::Instance` records and
+  `Kaleidl::Native::Engine.label` returns `Kaleidl::Label` objects per
+  element — no loader-Hash key access at the boundary
+  (kaleidl/kaleidl-ruby#47).
 
 ### Changed
 

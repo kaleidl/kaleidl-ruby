@@ -8,14 +8,15 @@
 //! `Kaleidl::Native`:
 //!
 //! - `Kaleidl::Native.load_profile(path)` / `.load_yaml(source)` /
-//!   `.load_lml(source)` → a Hash `{ "instances" => [ { "name" => ...,
-//!   "type" => ..., "properties" => ... }, ... ] }` — the profile
-//!   instance data the resolved style carries.
-//! - `Kaleidl::Native::Engine.label(profile_hash, tree_hash,
-//!   labels_hash = nil)` → a Hash mapping element id →
-//!   `{ "value" =>, "reference" =>, "hierarchical" =>, "sequence_value" =>,
-//!   "position" =>, "labeller_id" => }` (nilable fields → nil), where
-//!   the tree is `{ "id" =>, "type" =>, "context" =>, "number" =>, "children" => [ ... ] }`
+//!   `.load_lml(source)` → a `Kaleidl::Profile` whose `instances` are
+//!   `Kaleidl::Instance` records (`name`, `type`, `properties`) — the
+//!   typed profile the resolved style carries.
+//! - `Kaleidl::Native::Engine.label(profile, tree, labels = nil)` → a
+//!   Hash mapping element id → `Kaleidl::Label` (`value`, `reference`,
+//!   `hierarchical`, `sequence_value`, `position`, `labeller_id`;
+//!   nilable fields are nil), where `profile` is a `Kaleidl::Profile`
+//!   (a loader Hash is still accepted) and the tree is
+//!   `{ "id" =>, "type" =>, "context" =>, "number" =>, "children" => [ ... ] }`
 //!   (`"number"` is optional: an explicit sequence value, such as an
 //!   author's "3bis", that takes no counter position).
 //! - `Kaleidl::Native.sequence_value(sequence_name_or_spec, position,
@@ -32,7 +33,7 @@
 //! only change is the core dependency, now a pinned git rev.
 
 use magnus::{
-    function, prelude::*, r_hash::ForEach, scan_args::scan_args,
+    function, kwargs, prelude::*, r_hash::ForEach, scan_args::scan_args,
     try_convert::TryConvert, Error, IntoValue, RArray, RHash, Ruby, Value,
 };
 use serde_json::Value as Json;
@@ -153,18 +154,55 @@ fn hash_to_json(ruby: &Ruby, hash: RHash) -> Result<Json, Error> {
     Ok(Json::Object(map))
 }
 
-fn profile_to_hash(ruby: &Ruby, profile: &Profile) -> Result<RHash, Error> {
+fn profile_to_ruby(ruby: &Ruby, profile: &Profile) -> Result<Value, Error> {
+    let module = ruby.define_module("Kaleidl")?;
+    let instance_class: Value = module.const_get("Instance")?;
     let instances = ruby.ary_new();
     for instance in &profile.instances {
-        let entry = ruby.hash_new();
-        entry.aset("name", instance.name.as_str())?;
-        entry.aset("type", instance.instance_type.as_str())?;
-        entry.aset("properties", json_to_ruby(ruby, &instance.properties)?)?;
+        let properties = json_to_ruby(ruby, &instance.properties)?;
+        let entry: Value = instance_class.funcall(
+            "new",
+            (kwargs!(
+                ruby,
+                "name" => instance.name.as_str(),
+                "type" => instance.instance_type.as_str(),
+                "properties" => properties
+            ),),
+        )?;
         instances.push(entry)?;
     }
-    let out = ruby.hash_new();
-    out.aset("instances", instances)?;
-    Ok(out)
+    let profile_class: Value = module.const_get("Profile")?;
+    profile_class.funcall("new", (instances,))
+}
+
+/// Reads the engine's profile argument: a typed `Kaleidl::Profile` (the
+/// loaders' return value) through its typed accessors, or a legacy loader
+/// Hash `{ "instances" => [...] }`.
+fn profile_from_value(ruby: &Ruby, value: Value) -> Result<Profile, Error> {
+    if let Ok(hash) = RHash::try_convert(value) {
+        return profile_from_hash(ruby, hash);
+    }
+    let instances_val: Value = value.funcall("instances", ())?;
+    let array = RArray::try_convert(instances_val)
+        .map_err(|_| engine_error(ruby, "profile instances must be an Array"))?;
+    let mut list = Vec::with_capacity(array.len());
+    for index in 0..array.len() {
+        let entry: Value = array.entry(index as isize)?;
+        let name: String = entry.funcall("name", ())?;
+        let instance_type: String = entry.funcall("type", ())?;
+        let properties_val: Value = entry.funcall("properties", ())?;
+        let properties = if properties_val.is_nil() {
+            Json::Null
+        } else {
+            ruby_to_json(ruby, properties_val)?
+        };
+        list.push(Instance {
+            name,
+            instance_type,
+            properties,
+        });
+    }
+    Ok(Profile { instances: list })
 }
 
 fn instance_from_hash(ruby: &Ruby, hash: RHash, what: &str) -> Result<Instance, Error> {
@@ -263,15 +301,19 @@ fn element_from_hash(ruby: &Ruby, hash: RHash) -> Result<Element, Error> {
     })
 }
 
-fn label_to_hash(ruby: &Ruby, label: &Label) -> Result<RHash, Error> {
-    let out = ruby.hash_new();
-    out.aset("value", label.value.as_str())?;
-    out.aset("reference", label.reference.as_str())?;
-    out.aset("hierarchical", label.hierarchical.as_deref())?;
-    out.aset("sequence_value", label.sequence_value.as_deref())?;
-    out.aset("position", label.position)?;
-    out.aset("labeller_id", label.labeller_id.as_deref())?;
-    Ok(out)
+fn label_to_ruby(ruby: &Ruby, label: &Label, label_class: Value) -> Result<Value, Error> {
+    label_class.funcall(
+        "new",
+        (kwargs!(
+            ruby,
+            "value" => label.value.as_str(),
+            "reference" => label.reference.as_str(),
+            "hierarchical" => label.hierarchical.as_deref(),
+            "sequence_value" => label.sequence_value.as_deref(),
+            "position" => label.position,
+            "labeller_id" => label.labeller_id.as_deref()
+        ),),
+    )
 }
 
 // A sequence spec JSON (`{ "type": ..., "properties": ... }` — as
@@ -335,28 +377,28 @@ fn lookup_map_from_ruby(
     }
 }
 
-pub fn load_profile(ruby: &Ruby, path: String) -> Result<RHash, Error> {
+pub fn load_profile(ruby: &Ruby, path: String) -> Result<Value, Error> {
     let profile = kaleidl::load_profile(&path).map_err(|err| engine_error(ruby, err))?;
-    profile_to_hash(ruby, &profile)
+    profile_to_ruby(ruby, &profile)
 }
 
-pub fn load_yaml(ruby: &Ruby, source: String) -> Result<RHash, Error> {
+pub fn load_yaml(ruby: &Ruby, source: String) -> Result<Value, Error> {
     let profile = kaleidl::load_yaml(&source).map_err(|err| engine_error(ruby, err))?;
-    profile_to_hash(ruby, &profile)
+    profile_to_ruby(ruby, &profile)
 }
 
-pub fn load_lml(ruby: &Ruby, source: String) -> Result<RHash, Error> {
+pub fn load_lml(ruby: &Ruby, source: String) -> Result<Value, Error> {
     let profile = kaleidl::load_lml(&source).map_err(|err| engine_error(ruby, err))?;
-    profile_to_hash(ruby, &profile)
+    profile_to_ruby(ruby, &profile)
 }
 
 pub fn label(
     ruby: &Ruby,
-    profile: RHash,
+    profile_value: Value,
     tree: Value,
     labels: Option<RHash>,
 ) -> Result<RHash, Error> {
-    let profile = profile_from_hash(ruby, profile)?;
+    let profile = profile_from_value(ruby, profile_value)?;
     let tree = element_from_value(ruby, tree)?;
     let labels_map: HashMap<String, String> = match labels {
         None => HashMap::new(),
@@ -367,19 +409,22 @@ pub fn label(
     engine
         .label(&tree)
         .map_err(|err| engine_error(ruby, err))?;
+    let module = ruby.define_module("Kaleidl")?;
+    let label_class: Value = module.const_get("Label")?;
     let out = ruby.hash_new();
     for (id, label) in engine.result().labels_by_element_id() {
-        out.aset(id.as_str(), label_to_hash(ruby, label)?)?;
+        out.aset(id.as_str(), label_to_ruby(ruby, label, label_class)?)?;
     }
     Ok(out)
 }
 
-// `Engine.label(profile_hash, tree, labels_hash = nil)` — Ruby arity
-// with the optional labels dictionary. The tree is a Hash (the JSON
-// document shape) or a `Kaleidl::ContentElement` instance.
+// `Engine.label(profile, tree, labels = nil)` — Ruby arity with the
+// optional labels dictionary. `profile` is a `Kaleidl::Profile` (or a
+// loader Hash); the tree is a Hash (the JSON document shape) or a
+// `Kaleidl::ContentElement` instance.
 fn label_scan_args(ruby: &Ruby, args: &[Value]) -> Result<RHash, Error> {
     let args =
-        scan_args::<(RHash, Value), (Option<RHash>,), (), (), (), ()>(args)?;
+        scan_args::<(Value, Value), (Option<RHash>,), (), (), (), ()>(args)?;
     let (profile, tree) = args.required;
     let (labels,) = args.optional;
     label(ruby, profile, tree, labels)

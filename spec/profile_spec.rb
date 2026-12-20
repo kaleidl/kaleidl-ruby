@@ -49,9 +49,29 @@ RSpec.describe Kaleidl::Profile do
     expect(labeller.refs("missing")).to eq([])
   end
 
-  it "compares equal by instance data and round-trips through the loader Hash" do
+  it "compares equal by instance data and round-trips through Profile.new" do
     expect(Kaleidl.load_profile(iso_yaml)).to eq(profile)
-    expect(described_class.from_native(profile.to_h)).to eq(profile)
+    expect(described_class.new(profile.instances)).to eq(profile)
+  end
+
+  it "returns typed objects directly from the native tier" do
+    native_profile = Kaleidl::Native.load_profile(iso_lml)
+    expect(native_profile).to be_a(described_class)
+    expect(native_profile.instances).to all(be_a(Kaleidl::Instance))
+
+    engine = Kaleidl::Engine.new(native_profile)
+    tree = Kaleidl::ContentElement.new(
+      id: "doc", type: "document", context: "DocumentContext",
+      children: [
+        Kaleidl::ContentElement.new(id: "c1", type: "clause",
+                                    context: "ClauseContext")
+      ]
+    )
+    labels = Kaleidl::Native::Engine.label(native_profile, tree, {})
+    expect(labels).not_to be_empty
+    expect(labels.values).to all(be_a(Kaleidl::Label))
+    expect(labels["c1"].value).to eq("1")
+    expect(engine.label(tree).labels_by_element_id["c1"]).to eq(labels["c1"])
   end
 
   it "drives the Engine directly (the loaders return a Profile)" do
