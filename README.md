@@ -1,5 +1,9 @@
 # kaleidl (Ruby)
 
+[![ci](https://github.com/kaleidl/kaleidl-ruby/actions/workflows/ci.yml/badge.svg)](https://github.com/kaleidl/kaleidl-ruby/actions/workflows/ci.yml)
+[![gem](https://img.shields.io/gem/v/kaleidl)](https://rubygems.org/gems/kaleidl)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Kaleidl computes every clause, annex, figure, table, note and list label
 of your document from one declarative profile: describe once how your
 document family counts, walk your content tree through the engine, and
@@ -90,6 +94,8 @@ labeller.refs("template")            # => ["ClauseLabelTemplate"]
 ```
 
 `Kaleidl::Engine.new(profile)` takes the `Profile` directly.
+
+A runnable quickstart lives in [`examples/quickstart.rb`](examples/quickstart.rb).
 
 ## Profile validation
 

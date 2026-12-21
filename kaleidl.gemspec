@@ -15,13 +15,14 @@ Gem::Specification.new do |spec|
                      "(profile loading, Engine labeling over content trees, sequence " \
                      "evaluation and the MN 112 default sequence registry) compiled as " \
                      "a magnus/rb-sys Rust extension over the kaleidl-rs core."
-  spec.homepage = "https://github.com/kaleidl/kaleidl-ruby"
+  spec.homepage = "https://www.kaleidl.org"
   spec.license = "MIT"
 
   spec.metadata = {
     "bug_tracker_uri" => "https://github.com/kaleidl/kaleidl-ruby/issues",
     "changelog_uri" => "https://github.com/kaleidl/kaleidl-ruby/blob/main/CHANGELOG.md",
-    "homepage_uri" => "https://github.com/kaleidl/kaleidl-ruby",
+    "documentation_uri" => "https://www.kaleidl.org/guide",
+    "homepage_uri" => "https://www.kaleidl.org",
     "source_code_uri" => "https://github.com/kaleidl/kaleidl-ruby",
     "rubygems_mfa_required" => "true",
   }
