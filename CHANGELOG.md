@@ -2,6 +2,14 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.25] - 2026-12-22
+
+### Changed
+
+- Fleet release 0.1.23 alignment: the native gem continues its own
+  0.1.x line at 0.1.25 (no functional change; the LML profile serializer
+  shipped in the TypeScript port and the pure-Ruby reference).
+
 ## [0.1.24] - 2026-12-20
 
 ### Added
