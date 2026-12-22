@@ -42,6 +42,17 @@ one way: the core's bins generate and verify the maps, the testsuite
 publishes the snapshot, this repository vendors it. See the
 [testsuite README](https://github.com/kaleidl/kaleidl-testsuite#sync).
 
+## Releases
+
+The fleet shares one release line: the core crate and the Python and
+TypeScript ports carry the fleet number, and this native gem continues
+its own version sequence on the same release. The maintainer sets the
+number and bumps `lib/kaleidl/version.rb`, `ext/kaleidl/Cargo.toml` and
+`Cargo.lock` in a PR together with the changelog entry. Publishing goes
+through the `release` workflow (`workflow_dispatch`), which cross-builds
+the platform gems and pushes them to rubygems.org via Trusted Publishing.
+Never publish by hand and never pick a version number unasked.
+
 ## Docs
 
 The guide and the playground live on
