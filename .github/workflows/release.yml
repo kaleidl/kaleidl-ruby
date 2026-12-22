@@ -51,8 +51,9 @@ jobs:
         with:
           supported-ruby-platforms: |
             exclude: [x64-mingw32]
+          # Ruby 4.1 is CI-only until rb-sys-dock ships 4.1 images.
           stable-ruby-versions: |
-            only: [3.2, 3.3, 3.4, 4.0, 4.1]
+            only: [3.2, 3.3, 3.4, 4.0]
 
   build:
     name: Cross-build gems
@@ -73,7 +74,8 @@ jobs:
         id: cross-gem
         with:
           platform: ${{ matrix.ruby-platform }}
-          ruby-versions: "3.2,3.3,3.4,4.0,4.1"
+          # Ruby 4.1 is CI-only until rb-sys-dock ships 4.1 images.
+          ruby-versions: "3.2,3.3,3.4,4.0"
 
       - uses: actions/upload-artifact@v4
         with:
