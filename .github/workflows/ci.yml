@@ -21,8 +21,14 @@ jobs:
         # only to prove the magnus extension builds natively on the
         # hosted RubyInstaller ruby and the suite passes there (the
         # release matrix ships x64-mingw-ucrt + aarch64-mingw-ucrt
-        # gems).
+        # gems). Ruby 4.1 rides as experimental until GA; ruby/setup-ruby
+        # has no Windows build of 4.1 preview yet, so that one leg waits
+        # for GA.
         os: [ubuntu-latest, windows-latest]
+        ruby: ["3.4", "4.0", "4.1"]
+        exclude:
+          - os: windows-latest
+            ruby: "4.1"
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -43,7 +49,7 @@ jobs:
         run: rustup target add x86_64-pc-windows-gnu
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.4"
+          ruby-version: ${{ matrix.ruby }}
       # rb-sys links the built test artifacts against libruby; the
       # hosted-toolcache prefix is not on the loader path, so the
       # runtime cannot open libruby.so without this. Windows needs no
