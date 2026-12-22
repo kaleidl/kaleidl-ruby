@@ -484,6 +484,14 @@ pub fn version() -> String {
 /// cdylib).
 #[magnus::init]
 pub fn init(ruby: &Ruby) -> Result<(), Error> {
+    // Ractor safety: the extension holds no process-global mutable state
+    // (every call works on its arguments and the core's pure functions),
+    // so mark it ractor-safe before any method is defined — the flag
+    // applies to the method definitions that follow it.
+    unsafe {
+        rb_sys::rb_ext_ractor_safe(true);
+    }
+
     let kaleidl_module = ruby.define_module("Kaleidl")?;
     let native = kaleidl_module.define_module("Native")?;
 

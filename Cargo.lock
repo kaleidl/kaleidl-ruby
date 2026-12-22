@@ -261,6 +261,7 @@ version = "0.1.26"
 dependencies = [
  "kaleidl",
  "magnus",
+ "rb-sys",
  "serde_json",
 ]
 

@@ -2,6 +2,16 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Ractor support: the extension calls `rb_ext_ractor_safe(true)` before
+  defining its methods, so the loaders, `Engine#label`, sequence
+  evaluation and the typed model classes work inside non-main Ractors.
+  Specs cover loading and labeling in Ractors, shareable profiles
+  shared across Ractors, concurrent Ractors and error propagation.
+
 ## [0.1.26] - 2026-12-22
 
 ### Changed
