@@ -15,8 +15,8 @@ All notable changes to the `kaleidl` gem are documented here.
 ### Changed
 
 - CI: Ruby 4.1 joins the rspec matrix (3.4, 4.0, 4.1; the Windows 4.1
-  leg waits on a ruby/setup-ruby Windows build) and the release
-  `ruby-versions` list.
+  leg waits on a ruby/setup-ruby Windows build, and the cross-gem
+  release list keeps 3.2–4.0 until rb-sys-dock ships 4.1 images).
 
 ## [0.1.26] - 2026-12-22
 
