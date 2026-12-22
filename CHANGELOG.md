@@ -2,6 +2,15 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- Release workflow: cross-build the Ruby 4.1 platform gems with the
+  rb-sys-dock `docker-rake-compiler-dock-1.13` image (carrying the Ruby
+  4.1.0 `RUBY_CC_VERSION` set); the cross-gem release list carries 4.1
+  again.
+
 ## [0.1.27] - 2026-12-22
 
 ### Added
