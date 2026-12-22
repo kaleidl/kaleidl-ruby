@@ -257,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "kaleidl_ruby"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "kaleidl",
  "magnus",

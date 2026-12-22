@@ -2,7 +2,7 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
-## [Unreleased]
+## [0.1.27] - 2026-12-22
 
 ### Added
 
@@ -11,6 +11,12 @@ All notable changes to the `kaleidl` gem are documented here.
   evaluation and the typed model classes work inside non-main Ractors.
   Specs cover loading and labeling in Ractors, shareable profiles
   shared across Ractors, concurrent Ractors and error propagation.
+
+### Changed
+
+- CI: Ruby 4.1 joins the rspec matrix (3.4, 4.0, 4.1; the Windows 4.1
+  leg waits on a ruby/setup-ruby Windows build) and the release
+  `ruby-versions` list.
 
 ## [0.1.26] - 2026-12-22
 
