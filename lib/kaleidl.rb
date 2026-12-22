@@ -45,7 +45,7 @@ module Kaleidl
             "kaleidl: no native extension for Ruby #{RUBY_VERSION} " \
             "(no prebuilt lib/kaleidl/#{ruby_abi}/kaleidl_ruby and no " \
             "compiled lib/kaleidl/kaleidl_ruby — install the gem for " \
-            "your platform, or a supported Ruby 3.2-4.0)"
+            "your platform, or a supported Ruby 3.2-4.1)"
     end
   end
 
