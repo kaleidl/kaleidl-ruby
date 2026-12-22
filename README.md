@@ -105,6 +105,26 @@ syntax, a wrong or missing `schema` or required key, duplicate instance
 names, unknown model types, malformed or unresolved `{ref:}` references,
 YAML aliases or custom tags, and repeated mapping keys.
 
+## Ractors
+
+The extension registers itself Ractor-safe (`rb_ext_ractor_safe(true)`)
+before defining its methods and keeps no process-global mutable state, so
+the loaders, `Engine#label`, sequence evaluation and the typed model
+classes work inside non-main Ractors. Make a profile (or tree) shareable
+with `Ractor.make_shareable` to hand it to a Ractor:
+
+```ruby
+profile = Ractor.make_shareable(Kaleidl.load_lml(source))
+tree = Ractor.make_shareable(
+  { "id" => "doc", "type" => "document", "context" => "DocumentContext",
+    "children" => [{ "id" => "c1", "type" => "clause", "context" => "ClauseContext" }] },
+)
+ractor = Ractor.new(profile, tree) do |p, t|
+  Kaleidl::Engine.new(p).label(t).labels_by_element_id.size
+end
+ractor.respond_to?(:value) ? ractor.value : ractor.take  # => 1 (`value` on Ruby 4.0+, `take` before)
+```
+
 ## Links
 
 - [Playground](https://www.kaleidl.org/playground) — try a profile in the browser
