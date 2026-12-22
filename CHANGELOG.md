@@ -2,6 +2,14 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.26] - 2026-12-22
+
+### Changed
+
+- Fleet release 0.1.24 alignment: the native gem continues its own
+  0.1.x line at 0.1.26 (no functional change; the release carries the
+  kaleidl-py parsanol 1.8.19.1 requirement bump).
+
 ## [0.1.25] - 2026-12-22
 
 ### Changed
