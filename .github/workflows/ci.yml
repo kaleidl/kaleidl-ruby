@@ -89,9 +89,14 @@ jobs:
       - name: Install gem dependencies
         run: bundle install
       # Prove the rb-sys compile task builds the magnus extension.
+      # Ruby 3.2's headers use `bool` without including stdbool.h, and
+      # rb-sys falls back to bindgen for 3.2 (no pregenerated bindings),
+      # so the hosted clang needs the header forced in.
       - name: Compile the magnus extension (rb-sys compile task)
-        if: runner.os == 'Linux'
+        if: runner.os != 'Windows'
         run: bundle exec rake compile
+        env:
+          BINDGEN_EXTRA_CLANG_ARGS: "-include stdbool.h"
       - name: Compile the magnus extension (mingw GNU target)
         if: runner.os == 'Windows'
         run: bundle exec rake compile
@@ -132,7 +137,7 @@ jobs:
             raise "version mismatch" unless Kaleidl.version == Kaleidl::VERSION
             profile = Kaleidl.load_lml(File.read(File.join("vectors", "profiles", "iso_iec_label_style.lml")))
             labels = Kaleidl::Engine.new(profile).label(
-              { "id" => "doc", "type" => "document", "context" => "DocContext",
+              { "id" => "doc", "type" => "document", "context" => "DocumentContext",
                 "children" => [{ "id" => "c1", "type" => "clause", "context" => "ClauseContext" }] },
             ).labels_by_element_id
             raise "unexpected label" unless labels["c1"].value
