@@ -52,5 +52,5 @@ Gem::Specification.new do |spec|
 
   # Required at install time: extconf.rb builds the Rust extension
   # through rb-sys' mkmf shim.
-  spec.add_dependency "rb_sys", "~> 0.9.39"
+  spec.add_dependency "rb_sys", "~> 0.9.130"
 end

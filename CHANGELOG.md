@@ -16,6 +16,8 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ### Changed
 
+- Dependency floors raised: the build toolchain pins `magnus` 0.9.4 and
+  `rb-sys` 0.9.130 (the gemspec's `rb_sys` floor `~> 0.9.130`).
 - Core failures now raise the typed error hierarchy under
   `Kaleidl::Error` — `Kaleidl::ParseError`, `Kaleidl::ResolutionError`
   and `Kaleidl::SequenceExhaustedError` — mapped from the core's `Error`
