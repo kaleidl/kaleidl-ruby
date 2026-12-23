@@ -53,9 +53,9 @@ RSpec.describe "Kaleidl sequences" do
       expect(Kaleidl.sequence_value("FancySeq", 1, lookup)).to eq("5")
     end
 
-    it "raises RuntimeError on an undefined sequence name" do
+    it "raises ResolutionError on an undefined sequence name" do
       expect { Kaleidl.sequence_value("NoSuchSequence", 1) }
-        .to raise_error(RuntimeError, /undefined sequence: "NoSuchSequence"/)
+        .to raise_error(Kaleidl::ResolutionError, /undefined sequence: "NoSuchSequence"/)
     end
   end
 

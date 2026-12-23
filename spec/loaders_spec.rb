@@ -31,9 +31,9 @@ RSpec.describe "Kaleidl loaders" do
         .to eq(Kaleidl.load_profile(iso_yaml))
     end
 
-    it "raises RuntimeError on malformed sources" do
+    it "raises ParseError on malformed sources" do
       expect { Kaleidl.load_yaml(":: not a profile ::") }
-        .to raise_error(RuntimeError, /\Akaleidl:/)
+        .to raise_error(Kaleidl::ParseError, /YAML profile parse failed/)
     end
   end
 
@@ -47,43 +47,43 @@ RSpec.describe "Kaleidl loaders" do
   describe "MN 112 Validation rejections" do
     it "rejects a wrong schema and duplicate instance names" do
       expect { Kaleidl.load_yaml("schema: mn112/2\ninstances: []\n") }
-        .to raise_error(RuntimeError, /unsupported schema/)
+        .to raise_error(Kaleidl::ParseError, /unsupported schema/)
       duplicate = "schema: mn112/1\ninstances:\n" \
                   "- name: A\n  type: LabelStyle\n  properties: {}\n" \
                   "- name: A\n  type: LabelContext\n  properties: {}\n"
       expect { Kaleidl.load_yaml(duplicate) }
-        .to raise_error(RuntimeError, /duplicate instance name/)
+        .to raise_error(Kaleidl::ParseError, /duplicate instance name/)
     end
 
     it "rejects unresolved references and YAML aliases" do
       unresolved = "schema: mn112/1\ninstances:\n- name: A\n" \
                    "  type: LabelStyle\n  properties: {labellers: [{ref: Nowhere}]}\n"
       expect { Kaleidl.load_yaml(unresolved) }
-        .to raise_error(RuntimeError, /references undefined instance/)
+        .to raise_error(Kaleidl::ResolutionError, /references undefined instance/)
       alias_doc = "schema: mn112/1\ninstances:\n" \
                   "- name: A\n  type: LabelStyle\n  properties: &a {}\n" \
                   "- name: B\n  type: LabelContext\n  properties: *a\n"
       expect { Kaleidl.load_yaml(alias_doc) }
-        .to raise_error(RuntimeError, /aliases are not allowed/)
+        .to raise_error(Kaleidl::ParseError, /aliases are not allowed/)
     end
 
     it "rejects LML duplicates and unresolved references" do
       duplicate = "instance S < LabelStyle { name = \"S\" }\n" \
                   "instance S < LabelStyle { name = \"T\" }\n"
       expect { Kaleidl.load_lml(duplicate) }
-        .to raise_error(RuntimeError, /duplicate instance name/)
+        .to raise_error(Kaleidl::ParseError, /duplicate instance name/)
       unresolved = "instance S < LabelStyle { name = \"S\" }\n" \
                    "instance L < Labeller { id = \"l\" context = Missing " \
                    "type = \"clause\" }\n"
       expect { Kaleidl.load_lml(unresolved) }
-        .to raise_error(RuntimeError, /references undefined instance/)
+        .to raise_error(Kaleidl::ResolutionError, /references undefined instance/)
     end
   end
 
   describe ".load_profile on a missing path" do
-    it "raises RuntimeError" do
+    it "raises ParseError" do
       expect { Kaleidl.load_profile(File.join(VECTORS, "profiles", "nope.yaml")) }
-        .to raise_error(RuntimeError, /\Akaleidl:/)
+        .to raise_error(Kaleidl::ParseError, /cannot read/)
     end
   end
 end

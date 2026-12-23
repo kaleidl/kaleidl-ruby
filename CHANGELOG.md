@@ -13,6 +13,11 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ### Changed
 
+- Core failures now raise the typed error hierarchy under
+  `Kaleidl::Error` — `Kaleidl::ParseError`, `Kaleidl::ResolutionError`
+  and `Kaleidl::SequenceExhaustedError` — mapped from the core's `Error`
+  enum instead of plain `RuntimeError`, matching the pure-Ruby reference
+  and the ports (messages carry the core text without a prefix).
 - Release workflow: cross-build the Ruby 4.1 platform gems with the
   rb-sys-dock `docker-rake-compiler-dock-1.13` image (carrying the Ruby
   4.1.0 `RUBY_CC_VERSION` set); the cross-gem release list carries 4.1
