@@ -147,7 +147,12 @@ Failures raise the typed hierarchy under `Kaleidl::Error`:
 
 ## Ractors
 
-The extension registers itself Ractor-safe (`rb_ext_ractor_safe(true)`)
+The gem's Ractor safety follows a Context split: global read-only content
+(the Rust core's built-in tables and the sealed grammar artifact, compiled
+into the extension) is shared, while everything a run builds — a profile,
+an engine, its labels — is per-Ractor Context that is not shared unless
+you explicitly make it shareable and it is safe to share. The extension
+registers itself Ractor-safe (`rb_ext_ractor_safe(true)`)
 before defining its methods and keeps no process-global mutable state, so
 the loaders, `Engine#label`, sequence evaluation and the typed model
 classes work inside non-main Ractors. Make a profile (or tree) shareable
