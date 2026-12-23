@@ -25,6 +25,11 @@ All notable changes to the `kaleidl` gem are documented here.
   rb-sys-dock `docker-rake-compiler-dock-1.13` image (carrying the Ruby
   4.1.0 `RUBY_CC_VERSION` set); the cross-gem release list carries 4.1
   again.
+- CI: a macOS leg joins the rspec matrix, ubuntu carries Ruby
+  3.2–4.1 (macos and windows keep the build-proof legs on 3.4/4.0), and a
+  source-gem install smoke loads the extension on Ruby 4.1. Least-privilege
+  `permissions`, per-PR concurrency and a Dependabot config
+  (github-actions + bundler + cargo).
 
 ## [0.1.27] - 2026-12-22
 

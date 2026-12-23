@@ -12,23 +12,39 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   rspec:
     strategy:
       fail-fast: false
       matrix:
-        # The ubuntu leg is the primary gate; the windows leg exists
-        # only to prove the magnus extension builds natively on the
-        # hosted RubyInstaller ruby and the suite passes there (the
-        # release matrix ships x64-mingw-ucrt + aarch64-mingw-ucrt
-        # gems). Ruby 4.1 rides as experimental until GA; ruby/setup-ruby
-        # has no Windows build of 4.1 preview yet, so that one leg waits
-        # for GA.
-        os: [ubuntu-latest, windows-latest]
-        ruby: ["3.4", "4.0", "4.1"]
+        # The ubuntu leg is the primary gate and carries the full
+        # interpreter matrix (the release cross-gems build 3.2-4.1);
+        # the macos leg proves the darwin build (arm64-darwin gems
+        # ship); the windows leg proves the RubyInstaller mingw-ucrt
+        # build (x64-mingw-ucrt + aarch64-mingw-ucrt gems ship).
+        # Ruby 4.1 rides as experimental until GA; ruby/setup-ruby
+        # has no Windows build of 4.1 preview yet, so that one leg
+        # waits for GA.
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        ruby: ["3.2", "3.3", "3.4", "4.0", "4.1"]
         exclude:
           - os: windows-latest
             ruby: "4.1"
+          - os: macos-latest
+            ruby: "3.2"
+          - os: macos-latest
+            ruby: "3.3"
+          - os: windows-latest
+            ruby: "3.2"
+          - os: windows-latest
+            ruby: "3.3"
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -73,9 +89,14 @@ jobs:
       - name: Install gem dependencies
         run: bundle install
       # Prove the rb-sys compile task builds the magnus extension.
+      # Ruby 3.2's headers use `bool` without including stdbool.h, and
+      # rb-sys falls back to bindgen for 3.2 (no pregenerated bindings),
+      # so the hosted clang needs the header forced in.
       - name: Compile the magnus extension (rb-sys compile task)
-        if: runner.os == 'Linux'
+        if: runner.os != 'Windows'
         run: bundle exec rake compile
+        env:
+          BINDGEN_EXTRA_CLANG_ARGS: "-include stdbool.h"
       - name: Compile the magnus extension (mingw GNU target)
         if: runner.os == 'Windows'
         run: bundle exec rake compile
@@ -85,3 +106,40 @@ jobs:
         run: bundle exec rspec
         env:
           RHOELLA_CLDR_DATA: ${{ github.workspace }}/rhoella-cldr/data
+
+  # The gem-install smoke: build the SOURCE gem and install it under
+  # Ruby 4.1 (compile on install), then load the extension through the
+  # installed gem — the packaging path consumers hit on an unsupported
+  # platform and the shape every platform gem reuses. The prebuilt
+  # 4.1 platform gems themselves are exercised at release time
+  # (release.yml cross-builds them).
+  gem-install-smoke:
+    name: gem install smoke (Ruby 4.1)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+      - name: Put libruby on the loader path (Linux)
+        run: echo "LD_LIBRARY_PATH=$(ruby -e 'puts RbConfig::CONFIG["libdir"]')${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+      - name: Install gem dependencies
+        run: bundle install
+      - name: Build the source gem
+        run: bundle exec rake build
+      - name: Install the built gem
+        run: gem install --local --no-document pkg/kaleidl-*.gem
+      - name: The installed gem loads the extension on Ruby 4.1
+        run: |
+          ruby -e '
+            require "kaleidl"
+            raise "version mismatch" unless Kaleidl.version == Kaleidl::VERSION
+            profile = Kaleidl.load_lml(File.read(File.join("vectors", "profiles", "iso_iec_label_style.lml")))
+            labels = Kaleidl::Engine.new(profile).label(
+              { "id" => "doc", "type" => "document", "context" => "DocumentContext",
+                "children" => [{ "id" => "c1", "type" => "clause", "context" => "ClauseContext" }] },
+            ).labels_by_element_id
+            raise "unexpected label" unless labels["c1"].value
+            puts "kaleidl #{Kaleidl.version} installed and labeling on Ruby #{RUBY_VERSION}"
+          '
