@@ -73,6 +73,15 @@ module Kaleidl
       names_of("NumericSequence", "CharacterSequence")
     end
 
+    # The profile as a canonical LML document (the inverse of
+    # {Kaleidl.load_lml}): `instance Name < Type { ... }` headers,
+    # `ref:(Name)` references, quoted strings and prose definitions —
+    # the same writer the pure-Ruby reference exposes as
+    # {Kaleidl::Profile#to_lml}.
+    def to_lml
+      Native.profile_to_lml(self)
+    end
+
     # The loader Hash form (`{ "instances" => [...] }`) — what the
     # native engine consumes.
     def to_h

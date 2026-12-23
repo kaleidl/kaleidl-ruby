@@ -21,4 +21,4 @@ magnus = "0.9"
 rb-sys = "0.9"
 serde_json = "1"
 # The engine core, pinned to the fleet's kaleidl-rs main.
-kaleidl = { git = "https://github.com/kaleidl/kaleidl-rs", rev = "decd268fe3a6a0fb341cd3bc756fc4b73af0a210" }
+kaleidl = { git = "https://github.com/kaleidl/kaleidl-rs", rev = "b17ebbf42bc94b3acc2b6ec8a9a2c3f5461a394f" }

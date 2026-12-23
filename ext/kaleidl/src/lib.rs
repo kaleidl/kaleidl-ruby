@@ -24,6 +24,11 @@
 //!   a sequence (resolved through `lookup_hash` — the profile-declared
 //!   sequence specs — then the builtin MN 112 registry), a Hash is the
 //!   spec itself (`{ "type" =>, "properties" => }`).
+//! - `Kaleidl::Native.profile_to_lml(profile)` → the canonical LML
+//!   document for a `Kaleidl::Profile` (or loader Hash):
+//!   `instance Name < Type { ... }` headers, `ref:(Name)` references,
+//!   quoted strings, integers, arrays, inline blocks and prose
+//!   `definition` blocks (the inverse of `load_lml`).
 //! - `Kaleidl::Native.lookup_sequence(name)` → the builtin MN 112
 //!   sequence spec Hash, or nil.
 //! - `Kaleidl::Native.version` → the extension's version.
@@ -392,6 +397,11 @@ pub fn load_lml(ruby: &Ruby, source: String) -> Result<Value, Error> {
     profile_to_ruby(ruby, &profile)
 }
 
+pub fn profile_to_lml(ruby: &Ruby, profile_value: Value) -> Result<String, Error> {
+    let profile = profile_from_value(ruby, profile_value)?;
+    kaleidl::profile_to_lml(&profile).map_err(|err| engine_error(ruby, err))
+}
+
 pub fn label(
     ruby: &Ruby,
     profile_value: Value,
@@ -498,6 +508,7 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     native.define_module_function("load_profile", function!(load_profile, 1))?;
     native.define_module_function("load_yaml", function!(load_yaml, 1))?;
     native.define_module_function("load_lml", function!(load_lml, 1))?;
+    native.define_module_function("profile_to_lml", function!(profile_to_lml, 1))?;
     native.define_module_function("sequence_value", function!(sequence_value, 3))?;
     native.define_module_function("lookup_sequence", function!(lookup_sequence, 1))?;
     native.define_module_function("version", function!(version, 0))?;
