@@ -108,7 +108,7 @@ RSpec.describe "Ractor support" do
       begin
         Kaleidl.load_yaml(bad)
         :none
-      rescue RuntimeError => e
+      rescue Kaleidl::ParseError => e
         e.message.include?("mapping") ? :mapping_error : :other_error
       end
     end)

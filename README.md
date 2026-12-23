@@ -111,6 +111,11 @@ syntax, a wrong or missing `schema` or required key, duplicate instance
 names, unknown model types, malformed or unresolved `{ref:}` references,
 YAML aliases or custom tags, and repeated mapping keys.
 
+Failures raise the typed hierarchy under `Kaleidl::Error`:
+`Kaleidl::ParseError` (unparseable or malformed documents),
+`Kaleidl::ResolutionError` (undefined instances or sequences) and
+`Kaleidl::SequenceExhaustedError` (a sequence past its end).
+
 ## Ractors
 
 The extension registers itself Ractor-safe (`rb_ext_ractor_safe(true)`)

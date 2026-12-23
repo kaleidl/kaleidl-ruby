@@ -4,8 +4,9 @@
 //! (profile loading, tree walking, template rendering, sequence
 //! evaluation) comes from the core — this crate only converts between
 //! Ruby values and the core's data model, and raises the core's typed
-//! errors as `RuntimeError`. It exposes the module
-//! `Kaleidl::Native`:
+//! errors as `Kaleidl::Error` / `Kaleidl::ParseError` /
+//! `Kaleidl::ResolutionError` / `Kaleidl::SequenceExhaustedError`. It
+//! exposes the module `Kaleidl::Native`:
 //!
 //! - `Kaleidl::Native.load_profile(path)` / `.load_yaml(source)` /
 //!   `.load_lml(source)` → a `Kaleidl::Profile` whose `instances` are
@@ -39,7 +40,7 @@
 
 use magnus::{
     function, kwargs, prelude::*, r_hash::ForEach, scan_args::scan_args,
-    try_convert::TryConvert, Error, IntoValue, RArray, RHash, Ruby, Value,
+    try_convert::TryConvert, Error, ExceptionClass, IntoValue, RArray, RHash, Ruby, Value,
 };
 use serde_json::Value as Json;
 use std::collections::HashMap;
@@ -49,9 +50,33 @@ use kaleidl::{
     Label, Profile,
 };
 
-/// The core's typed errors raise as Ruby `RuntimeError`.
+/// The Ruby exception class `Kaleidl::<name>` (defined in `init`).
+fn error_class(ruby: &Ruby, name: &str) -> ExceptionClass {
+    let Ok(module) = ruby.define_module("Kaleidl") else {
+        return ruby.exception_runtime_error();
+    };
+    module
+        .const_get::<_, ExceptionClass>(name)
+        .unwrap_or_else(|_| ruby.exception_runtime_error())
+}
+
+/// An adapter-level failure (bad argument shape): the base `Kaleidl::Error`.
 fn engine_error(ruby: &Ruby, message: impl std::fmt::Display) -> Error {
-    Error::new(ruby.exception_runtime_error(), format!("kaleidl: {message}"))
+    Error::new(error_class(ruby, "Error"), message.to_string())
+}
+
+/// Map the core's typed failure onto the Ruby error hierarchy —
+/// `Kaleidl::ParseError`, `Kaleidl::ResolutionError`,
+/// `Kaleidl::SequenceExhaustedError`, or the base `Kaleidl::Error` for
+/// `Error::Other`.
+fn core_error(ruby: &Ruby, err: kaleidl::Error) -> Error {
+    let class_name = match &err {
+        kaleidl::Error::Parse(_) => "ParseError",
+        kaleidl::Error::Resolution(_) => "ResolutionError",
+        kaleidl::Error::SequenceExhausted(_) => "SequenceExhaustedError",
+        kaleidl::Error::Other(_) => "Error",
+    };
+    Error::new(error_class(ruby, class_name), err.to_string())
 }
 
 fn required_field(ruby: &Ruby, hash: RHash, key: &str, what: &str) -> Result<Value, Error> {
@@ -358,7 +383,10 @@ fn resolve_sequence(
         }
     }
     builtin_sequence(name).ok_or_else(|| {
-        engine_error(ruby, format!("undefined sequence: {name:?}"))
+        Error::new(
+            error_class(ruby, "ResolutionError"),
+            format!("undefined sequence: {name:?}"),
+        )
     })
 }
 
@@ -383,23 +411,24 @@ fn lookup_map_from_ruby(
 }
 
 pub fn load_profile(ruby: &Ruby, path: String) -> Result<Value, Error> {
-    let profile = kaleidl::load_profile(&path).map_err(|err| engine_error(ruby, err))?;
+    let profile = kaleidl::load_profile(&path).map_err(|err| core_error(ruby, err))?;
     profile_to_ruby(ruby, &profile)
 }
 
 pub fn load_yaml(ruby: &Ruby, source: String) -> Result<Value, Error> {
-    let profile = kaleidl::load_yaml(&source).map_err(|err| engine_error(ruby, err))?;
+    let profile = kaleidl::load_yaml(&source).map_err(|err| core_error(ruby, err))?;
     profile_to_ruby(ruby, &profile)
 }
 
 pub fn load_lml(ruby: &Ruby, source: String) -> Result<Value, Error> {
-    let profile = kaleidl::load_lml(&source).map_err(|err| engine_error(ruby, err))?;
+    let profile = kaleidl::load_lml(&source)
+        .map_err(|err| core_error(ruby, kaleidl::Error::from(err)))?;
     profile_to_ruby(ruby, &profile)
 }
 
 pub fn profile_to_lml(ruby: &Ruby, profile_value: Value) -> Result<String, Error> {
     let profile = profile_from_value(ruby, profile_value)?;
-    kaleidl::profile_to_lml(&profile).map_err(|err| engine_error(ruby, err))
+    kaleidl::profile_to_lml(&profile).map_err(|err| core_error(ruby, err))
 }
 
 pub fn label(
@@ -415,10 +444,10 @@ pub fn label(
         Some(hash) => hash.to_hash_map().map_err(|err| engine_error(ruby, err))?,
     };
     let mut engine =
-        Engine::new(profile, labels_map).map_err(|err| engine_error(ruby, err))?;
+        Engine::new(profile, labels_map).map_err(|err| core_error(ruby, err))?;
     engine
         .label(&tree)
-        .map_err(|err| engine_error(ruby, err))?;
+        .map_err(|err| core_error(ruby, err))?;
     let module = ruby.define_module("Kaleidl")?;
     let label_class: Value = module.const_get("Label")?;
     let out = ruby.hash_new();
@@ -469,7 +498,7 @@ pub fn sequence_value(
             .or_else(|| builtin_sequence(name))
     };
     core_sequence_value(&instance, position, Some(&lookup_fn))
-        .map_err(|err| engine_error(ruby, err))
+        .map_err(|err| core_error(ruby, err))
 }
 
 pub fn lookup_sequence(ruby: &Ruby, name: String) -> Result<Option<RHash>, Error> {
@@ -503,6 +532,10 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     }
 
     let kaleidl_module = ruby.define_module("Kaleidl")?;
+    let error = kaleidl_module.define_error("Error", ruby.exception_standard_error())?;
+    kaleidl_module.define_error("ParseError", error)?;
+    kaleidl_module.define_error("ResolutionError", error)?;
+    kaleidl_module.define_error("SequenceExhaustedError", error)?;
     let native = kaleidl_module.define_module("Native")?;
 
     native.define_module_function("load_profile", function!(load_profile, 1))?;
