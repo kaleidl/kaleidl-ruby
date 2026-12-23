@@ -86,12 +86,18 @@ profile.sequence("DecimalNumericSequence")
 profile.element("..."), profile.label("...")
 profile.labeller_names, profile.context_names,
 profile.template_names, profile.sequence_names
+profile.to_lml                       # => the canonical LML document
 
 labeller = profile.labeller("ClauseLabeller")
 labeller.properties["id"]            # => "clause_labeller"
 labeller.ref("sequence")             # => "DecimalNumericSequence" (unwraps ref:)
 labeller.refs("template")            # => ["ClauseLabelTemplate"]
 ```
+
+`profile.to_lml` writes the loaded profile back to canonical LML
+(`instance Name < Type { ... }` headers, `ref:(Name)` references,
+quoted strings, inline blocks and prose definitions); the output parses
+back to the same instance data.
 
 `Kaleidl::Engine.new(profile)` takes the `Profile` directly.
 

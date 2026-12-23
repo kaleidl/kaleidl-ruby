@@ -4,6 +4,13 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- `Kaleidl::Profile#to_lml` (with `Kaleidl::Native.profile_to_lml`): the
+  canonical LML serializer — the inverse of `Kaleidl.load_lml`, matching
+  the pure-Ruby reference and kaleidl-ts `profileToLml`. Instance data
+  round-trips from either realization, property order preserved.
+
 ### Changed
 
 - Release workflow: cross-build the Ruby 4.1 platform gems with the
