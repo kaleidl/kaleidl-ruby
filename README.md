@@ -103,6 +103,35 @@ back to the same instance data.
 
 A runnable quickstart lives in [`examples/quickstart.rb`](examples/quickstart.rb).
 
+## Migrating from the pure-Ruby reference (0.1.22)
+
+The `kaleidl` gem record continues from the pure-Ruby implementation
+([kaleidl/kaleidl](https://github.com/kaleidl/kaleidl), through 0.1.22)
+into this native runtime from 0.1.23. The module loaders, `Profile` and
+`to_lml` keep their names; where the shape changed:
+
+| Pure-Ruby 0.1.22 | Native 0.1.23+ |
+| --- | --- |
+| `Kaleidl::ProfileLoader.load_lml(source)` | `Kaleidl.load_lml(source)` |
+| `Kaleidl::ProfileLoader.load_yaml(source)` | `Kaleidl.load_yaml(source)` |
+| `Kaleidl::ProfileLoader.load_file(path)` | `Kaleidl.load_profile(path)` |
+| `Kaleidl::Runtime::Engine.new(profile, labels: dict)` | `Kaleidl::Engine.new(profile, labels)` |
+| `engine.result.labels_by_element_id` | `engine.labels_by_element_id` (alias `labels`) |
+| `Kaleidl::Runtime::Resolver` / `Result` | not exposed; `Engine#label` returns the element-id → `Label` map |
+| typed models (`Kaleidl::LabelStyle`, `Labeller`, …) | `Kaleidl::Instance` (`name`, `type`, `properties`) with `ref` / `refs` |
+| `profile.style`, typed lookups, `*_names` | same; plus `profile.instances` |
+| `label.global_value` | `label.reference` (with `global_value` alias) |
+| `label.content_element` | not carried on the native `Label` struct |
+| `Profile#to_lml` | `Profile#to_lml` |
+| `Kaleidl::Sequences.value_for(sequence, position, lookup:)` | `Kaleidl.sequence_value(sequence, position, lookup)` |
+| `Kaleidl::Sequences::Registry.lookup(name)` | `Kaleidl.lookup_sequence(name)` |
+
+`Kaleidl::ContentElement` and the `Kaleidl::Error` / `ParseError` /
+`ResolutionError` / `SequenceExhaustedError` hierarchy are the same in
+both. The pure gem also gained `Kaleidl.load_lml` / `Kaleidl.load_yaml`
+and a `Label#reference` alias so code written for the native runtime
+loads unchanged there.
+
 ## Profile validation
 
 `Kaleidl.load_yaml` and `Kaleidl.load_lml` enforce the MN 112

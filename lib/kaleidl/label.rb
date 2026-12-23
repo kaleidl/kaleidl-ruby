@@ -8,5 +8,8 @@ module Kaleidl
   Label = Struct.new(
     :value, :reference, :hierarchical, :sequence_value, :position,
     :labeller_id, keyword_init: true
-  )
+  ) do
+    # The pure-Ruby reference's name for +reference+.
+    alias global_value reference
+  end
 end

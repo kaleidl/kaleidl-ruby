@@ -10,6 +10,9 @@ All notable changes to the `kaleidl` gem are documented here.
   canonical LML serializer — the inverse of `Kaleidl.load_lml`, matching
   the pure-Ruby reference and kaleidl-ts `profileToLml`. Instance data
   round-trips from either realization, property order preserved.
+- `Kaleidl::Label#global_value` alias for `reference` (the pure-Ruby
+  reference's name), plus a README migration table for code moving from
+  the pure 0.1.22 gem to this runtime.
 
 ### Changed
 

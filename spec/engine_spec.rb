@@ -43,6 +43,12 @@ RSpec.describe Kaleidl::Engine do
       expect(labels.values.select(&:sequence_value)).not_to be_empty
     end
 
+    it "aliases Label#reference as #global_value" do
+      label = Kaleidl::Engine.new(profile)
+        .label(golden_doc["root"]).labels_by_element_id.values.first
+      expect(label.global_value).to eq(label.reference)
+    end
+
     it "re-runs cleanly (a second label resets the run)" do
       engine = Kaleidl::Engine.new(profile)
       first = engine.label(golden_doc["root"]).labels_by_element_id
