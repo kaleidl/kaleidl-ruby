@@ -5,11 +5,16 @@ module Kaleidl
   # element-id → label-text table walks a content tree and assigns
   # each element its {Label}.
   class Engine
+    # The {Kaleidl::Context} this engine belongs to.
+    attr_reader :context
+
     # +profile+ is a {Kaleidl::Profile} (the loaders' return value); a
     # legacy loader Hash is still accepted natively; +labels+ the
     # optional element-id → label-text table (language selection, as in
-    # the `-fr` vector runs).
-    def initialize(profile, labels = {})
+    # the `-fr` vector runs); +context+ the {Kaleidl::Context} the
+    # engine belongs to (defaults to {Kaleidl.context}).
+    def initialize(profile, labels = {}, context: nil)
+      @context = context || Kaleidl.context
       @profile = profile
       @labels = labels || {}
       @labels_by_element_id = {}
