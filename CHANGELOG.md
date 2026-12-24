@@ -11,7 +11,10 @@ All notable changes to the `kaleidl` gem are documented here.
   4.1.0-preview2 rejects with `incompatible ABI version of binary`. The
   cross-build now rebuilds the rb-sys dock image on the rake-compiler-dock
   1.13.0.rc2 base — which carries the 4.1.0-preview2 cross rubies — so the
-  `lib/kaleidl/4.1/` binary loads on the current Ruby 4.1.
+  `lib/kaleidl/4.1/` binary loads on the current Ruby 4.1. The Windows
+  UCRT gems keep the 4.1 build from the preview1 image (4.1.0-preview2
+  made `rb_len_t` 64-bit there, which magnus 0.9.4 cannot compile
+  against; Windows has no ABI version check at load).
 - Release workflow: a `dry_run` dispatch input builds every gem without
   pushing to rubygems.org.
 
