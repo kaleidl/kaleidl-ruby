@@ -2,6 +2,33 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Added
+
+- `Kaleidl::Context` — the operating state of a run: the sequence
+  registry (the core's built-in MN 112 declarations plus the specs
+  registered into the Context) and the engine builder that reads it.
+  `Kaleidl.context` keeps the calling Ractor's default Context; the
+  module-level API delegates to it and every operation accepts an
+  explicit `context:` (`load_profile` / `load_yaml` / `load_lml` /
+  `sequence_value` / `lookup_sequence` / `version`, and
+  `Engine.new(..., context:)`). A Context is complete on its own and
+  can be created and used inside any Ractor: `register_sequence`,
+  `lookup_sequence`, `registered_sequence_names`, `sequence_value`,
+  `load_profile` / `load_yaml` / `load_lml`, `profile_to_lml`,
+  `engine`, `version`, `clear`. Registered specs are frozen copies the
+  Context owns; contexts are independent, and a Context crosses a
+  Ractor boundary only when made shareable (read-only).
+- `Kaleidl.warm!` resolves the autoload tree in the main Ractor at
+  load (`require "kaleidl"` runs it), so a fresh Ractor runs the public
+  API with no setup or publish step.
+- Ractor conformance spec (`spec/ractor_conformance_spec.rb`) and the
+  Context spec (`spec/context_spec.rb`): the public API inside a fresh
+  `Ractor.new`, main-Ractor context state asserted not to leak into
+  workers (and back), a shareable Context across the boundary, and the
+  constants asserted shareable read-only content.
+
 ## [0.1.29] - 2026-12-24
 
 ### Fixed
