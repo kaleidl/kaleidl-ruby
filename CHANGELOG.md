@@ -4,6 +4,23 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Every value the API returns is a frozen, Ractor-shareable value: a
+  loaded `Profile` and its `Instance` records (`properties` a
+  deep-frozen copy with String keys), the labels of a run (`Label`
+  records and the `labels_by_element_id` Hash), the `lookup_sequence`
+  specs (builtin and registered alike), and the `sequence_value` /
+  `to_lml` / `version` strings. A profile loaded once is handed to
+  worker Ractors as-is — no `Ractor.make_shareable` step, no copy
+  (kaleidl/kaleidl-ruby#87, kaleidl/kaleidl-ruby#88,
+  kaleidl/kaleidl-ruby#89).
+- Ractor conformance spec covers the full worker surface — `to_lml`,
+  the profile lookups, the typed errors, a shareable `ContentElement`
+  tree, an engine built through a shareable Context, nested and
+  parallel Ractors — and asserts the shareability of every result
+  (kaleidl/kaleidl-ruby#90).
+
 ### Fixed
 
 - The default Context is per Ractor, not per thread or fiber: the

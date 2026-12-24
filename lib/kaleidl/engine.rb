@@ -25,11 +25,14 @@ module Kaleidl
     # — and returns self; read the assignment through
     # {#labels_by_element_id}.
     def label(tree)
-      @labels_by_element_id = Native::Engine.label(@profile, tree, @labels)
+      @labels_by_element_id = RactorSupport.deep_freeze(
+        Native::Engine.label(@profile, tree, @labels),
+      )
       self
     end
 
-    # Element id → {Label} for the last {#label} run.
+    # Element id → {Label} for the last {#label} run: a frozen Hash of
+    # frozen labels, Ractor-shareable read-only content.
     def labels_by_element_id
       @labels_by_element_id
     end

@@ -168,4 +168,122 @@ RSpec.describe "Ractor conformance" do
 
     expect(constants).to all(satisfy { |value| Ractor.shareable?(value) })
   end
+
+  describe "the worker surface and shareable results" do
+    let(:profile) { Kaleidl.load_lml(lml_source) }
+
+    def expected_labels
+      Kaleidl::Engine.new(profile).label(golden_root).labels_by_element_id
+    end
+
+    it "hands a loaded profile to a worker with no make_shareable step" do
+      labels = ractor_value(Ractor.new(profile, golden_root) do |p, root|
+        Kaleidl::Engine.new(p).label(root).labels_by_element_id
+      end)
+
+      expect(labels).to eq(expected_labels)
+    end
+
+    it "returns a worker's labels with no make_shareable step" do
+      labels = ractor_value(Ractor.new(lml_source, golden_root) do |source, root|
+        Kaleidl::Engine.new(Kaleidl.load_lml(source)).label(root).labels_by_element_id
+      end)
+
+      expect(labels).to eq(expected_labels)
+      expect(Ractor.shareable?(labels)).to be(true)
+    end
+
+    it "runs to_lml, the profile lookups and the typed errors inside a worker" do
+      result = ractor_value(Ractor.new(lml_source) do |source|
+        loaded = Kaleidl.load_lml(source)
+        errors = []
+        begin
+          Kaleidl.load_yaml("nope")
+        rescue Kaleidl::ParseError
+          errors << :parse
+        end
+        begin
+          Kaleidl.sequence_value("NoSuchSequence", 1)
+        rescue Kaleidl::ResolutionError
+          errors << :resolution
+        end
+        [loaded.to_lml.size, loaded.style.name, loaded.labeller_names.size,
+         loaded.labeller_by_id("clause_labeller").name, loaded.context_names.size, errors]
+      end)
+
+      expect(result[0]).to be_positive
+      expect(result[1]).to eq("ISOIECLabelStyle")
+      expect(result[2]).to eq(31)
+      expect(result[3]).to eq("ClauseLabeller")
+      expect(result[4]).to eq(11)
+      expect(result[5]).to eq(%i[parse resolution])
+    end
+
+    it "labels a shareable ContentElement tree in a worker" do
+      doc = Kaleidl::ContentElement.new(id: "doc", type: "document",
+                                        context: "DocumentContext")
+      doc.add_child(Kaleidl::ContentElement.new(id: "c1", type: "clause",
+                                                context: "ClauseContext"))
+
+      value = ractor_value(Ractor.new(profile, Ractor.make_shareable(doc)) do |p, tree|
+        Kaleidl::Engine.new(p).label(tree).labels_by_element_id["c1"].value
+      end)
+
+      expect(value).to eq("1")
+    end
+
+    it "builds an engine through a shareable Context in a worker" do
+      shared = Ractor.make_shareable(
+        Kaleidl::Context.new.register_sequence(
+          "SharedWorkerSequence",
+          { "type" => "NumericSequence",
+            "properties" => { "format" => "roman_upper" } },
+        ),
+      )
+
+      result = ractor_value(Ractor.new(shared, profile, golden_root, expected_labels) do |ctx, p, root, want|
+        labels = ctx.engine(p).label(root).labels_by_element_id
+        [labels == want, ctx.sequence_value("SharedWorkerSequence", 4),
+         ctx.engine(p).context.equal?(ctx)]
+      end)
+
+      expect(result).to eq([true, "IV", true])
+    end
+
+    it "runs a nested Ractor" do
+      value = ractor_value(Ractor.new do
+        inner = Ractor.new { Kaleidl.sequence_value("DecimalNumericSequence", 2) }
+        inner.respond_to?(:value) ? inner.value : inner.take
+      end)
+
+      expect(value).to eq("2")
+    end
+
+    it "runs parallel workers to the same shareable result" do
+      runs = Array.new(4) do
+        Ractor.new(profile, golden_root) do |p, root|
+          Kaleidl::Engine.new(p).label(root).labels_by_element_id
+        end
+      end.map { |ractor| ractor_value(ractor) }
+
+      expect(runs.uniq.size).to eq(1)
+      expect(runs.first).to eq(expected_labels)
+    end
+
+    it "keeps every result Ractor-shareable read-only content" do
+      Kaleidl.context.register_sequence(
+        "ShareableSequence",
+        { "type" => "NumericSequence",
+          "properties" => { "format" => "roman_upper" } },
+      )
+      labels = expected_labels
+
+      results = [profile, profile.instances.first, profile.to_lml, labels,
+                 labels.values.first, Kaleidl.lookup_sequence("DecimalNumericSequence"),
+                 Kaleidl.lookup_sequence("ShareableSequence"),
+                 Kaleidl.sequence_value("DecimalNumericSequence", 3), Kaleidl.version]
+
+      expect(results).to all(satisfy { |value| Ractor.shareable?(value) })
+    end
+  end
 end
