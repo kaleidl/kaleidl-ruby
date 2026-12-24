@@ -183,6 +183,12 @@ one Ractor's default Context is visible in another; a Context crosses a
 Ractor boundary only when you make it shareable
 (`Ractor.make_shareable(ctx)` freezes it read-only).
 
+The default Context is one object for the whole Ractor: the store is
+Ractor-local (`Ractor.current[]`), so the Ractor's threads and fibers —
+every `Enumerator` step included — see the same `Kaleidl.context`. A
+Context is not synchronized, so register its sequences before spawning
+threads, or hand a thread its own `Kaleidl::Context` through `context:`.
+
 ### What is shared
 
 The extension registers itself Ractor-safe (`rb_ext_ractor_safe(true)`)
