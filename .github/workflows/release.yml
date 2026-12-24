@@ -119,6 +119,14 @@ jobs:
           # The repo stores the setup scripts executable; curl does not.
           chmod +x "$docker_dir"/setup/*.sh
           sed -i 's/1\.13\.0\.rc1/1.13.0.rc2/' "$docker_dir/Dockerfile"
+          # The darwin images' osxcross wrappers (aarch64-apple-darwin-cc
+          # ...) are shebang-less scripts; the rb-sys Dockerfile runs
+          # osxcross-shebang.sh to add the missing #!/bin/sh, but that
+          # script calls `file`, which the images do not install. Without
+          # the shebang rb-sys's stable-API compiled.c fails to compile
+          # on darwin (the 4.1 extension imports impl_rstring_len & co.
+          # undefined). Install `file` so the rewrite runs.
+          sed -i 's/install_packages /install_packages file /' "$docker_dir/Dockerfile"
           docker build -t "kaleidl-dock/$PLATFORM" -f "$docker_dir/Dockerfile" "$docker_dir"
           echo "RCD_IMAGE=kaleidl-dock/$PLATFORM" >> "$GITHUB_ENV"
 
