@@ -105,6 +105,8 @@ jobs:
                    rb-sys-dock.sh rubybashrc.sh rubygems.sh rustup.sh; do
             curl -fsSL "$base/setup/$f" -o "$docker_dir/setup/$f"
           done
+          # The repo stores the setup scripts executable; curl does not.
+          chmod +x "$docker_dir"/setup/*.sh
           sed -i 's/1\.13\.0\.rc1/1.13.0.rc2/' "$docker_dir/Dockerfile"
           docker build -t "kaleidl-dock/$PLATFORM" -f "$docker_dir/Dockerfile" "$docker_dir"
           echo "RCD_IMAGE=kaleidl-dock/$PLATFORM" >> "$GITHUB_ENV"
