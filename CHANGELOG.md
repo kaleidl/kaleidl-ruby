@@ -27,6 +27,13 @@ All notable changes to the `kaleidl` gem are documented here.
   rb-sys-dock `docker-rake-compiler-dock-1.13` image (carrying the Ruby
   4.1.0 `RUBY_CC_VERSION` set); the cross-gem release list carries 4.1
   again.
+- Release workflow: the Linux glibc platform gems are published as
+  `x86_64-linux-gnu`, `aarch64-linux-gnu` and `arm-linux-gnu`
+  (rake-compiler-dock's naming), alongside the unchanged `-linux-musl`
+  gems. A bare `-linux` tag also matches musl hosts, so a musl install
+  without its own gem would resolve to the glibc binary; `-linux-gnu`
+  does not match musl, which falls back to its `-linux-musl` gem (or
+  the source gem).
 - CI: a macOS leg joins the rspec matrix, ubuntu carries Ruby
   3.2–4.1 (macos and windows keep the build-proof legs on 3.4/4.0), and a
   source-gem install smoke loads the extension on Ruby 4.1. Least-privilege
