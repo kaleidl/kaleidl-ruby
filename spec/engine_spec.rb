@@ -49,6 +49,21 @@ RSpec.describe Kaleidl::Engine do
       expect(label.global_value).to eq(label.reference)
     end
 
+    it "returns a frozen, Ractor-shareable result" do
+      skip "Ractor is not available on this Ruby" unless defined?(Ractor)
+      labels = Kaleidl::Engine.new(profile).label(golden_doc["root"]).labels_by_element_id
+      label = labels.values.first
+
+      expect(labels).to be_frozen
+      expect(label).to be_frozen
+      expect(label.value).to be_frozen
+      expect(label.reference).to be_frozen
+      expect(labels.values).to all(satisfy { |entry| Ractor.shareable?(entry) })
+      expect(Ractor.shareable?(labels)).to be(true)
+      expect { label.value = "changed" }.to raise_error(FrozenError)
+      expect { labels.delete(labels.keys.first) }.to raise_error(FrozenError)
+    end
+
     it "re-runs cleanly (a second label resets the run)" do
       engine = Kaleidl::Engine.new(profile)
       first = engine.label(golden_doc["root"]).labels_by_element_id

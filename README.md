@@ -101,6 +101,11 @@ back to the same instance data.
 
 `Kaleidl::Engine.new(profile)` takes the `Profile` directly.
 
+Loaded data is read-only: a `Profile` and its `Instance` records are
+frozen values (so they are Ractor-shareable — see below); `properties`
+Hashes are frozen too, and `to_h` hands back a fresh Hash whenever you
+need to edit a copy.
+
 A runnable quickstart lives in [`examples/quickstart.rb`](examples/quickstart.rb).
 
 ## Migrating from the pure-Ruby reference (0.1.22)
@@ -148,10 +153,11 @@ Failures raise the typed hierarchy under `Kaleidl::Error`:
 ## Ractors
 
 The gem's Ractor safety follows a Context split: global read-only content
-(the Rust core's built-in tables and the sealed grammar artifact, compiled
-into the extension) is shared, while everything a run builds is per-Ractor
-Context that is not shared unless you explicitly make it shareable and it
-is safe to share.
+— the Rust core's built-in tables and the sealed grammar artifact compiled
+into the extension, and every value the API returns (profiles, labels,
+sequence specs) — is shared, while the operating state lives in a
+per-Ractor Context that is not shared unless you explicitly make it
+shareable and it is safe to share.
 
 ### The Context
 
@@ -196,20 +202,28 @@ before defining its methods and holds no process-global mutable state: the
 loaders, `Engine#label`, sequence evaluation and the typed model classes
 are pure functions of their arguments and work inside non-main Ractors. The
 autoload tree is resolved in the main Ractor at load (`Kaleidl.warm!`), so
-a fresh Ractor runs the public API with no setup or publish step. Make a
-profile (or tree) shareable with `Ractor.make_shareable` to hand it to a
-Ractor:
+a fresh Ractor runs the public API with no setup or publish step.
+
+Every value the API returns is frozen, Ractor-shareable read-only content:
+a loaded `Profile` with its `Instance` records, a run's labels (the
+`Label` records and the `labels_by_element_id` Hash), the sequence specs
+from `lookup_sequence`, and the `sequence_value` / `to_lml` / `version`
+strings. Load a profile once and hand the same object to every worker —
+no copy, no `make_shareable` step. A `ContentElement` tree (or a Hash
+tree) is a mutable builder: make it shareable before handing it to a
+Ractor.
 
 ```ruby
-profile = Ractor.make_shareable(Kaleidl.load_lml(source))
+profile = Kaleidl.load_lml(source)
 tree = Ractor.make_shareable(
   { "id" => "doc", "type" => "document", "context" => "DocumentContext",
     "children" => [{ "id" => "c1", "type" => "clause", "context" => "ClauseContext" }] },
 )
 ractor = Ractor.new(profile, tree) do |p, t|
-  Kaleidl::Engine.new(p).label(t).labels_by_element_id.size
+  Kaleidl::Engine.new(p).label(t).labels_by_element_id
 end
-ractor.respond_to?(:value) ? ractor.value : ractor.take # => 1 (`value` on Ruby 4.0+, `take` before)
+labels = ractor.respond_to?(:value) ? ractor.value : ractor.take
+labels["c1"].value  # => "1" (`value` on Ruby 4.0+, `take` before)
 ```
 
 ### Dependencies

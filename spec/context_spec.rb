@@ -65,6 +65,26 @@ RSpec.describe "Kaleidl::Context" do
     expect(context.sequence_value("FrozenSequence", 3)).to eq("3")
   end
 
+  it "returns frozen, Ractor-shareable values from every operation" do
+    skip "Ractor is not available on this Ruby" unless defined?(Ractor)
+    context = Kaleidl::Context.new
+    profile = context.load_lml(lml_source)
+    builtin = context.lookup_sequence("DecimalNumericSequence")
+    value = context.sequence_value("DecimalNumericSequence", 3)
+    document = context.profile_to_lml(profile)
+    version = context.version
+
+    expect(builtin).to be_frozen
+    expect(builtin["properties"]).to be_frozen
+    expect(builtin["name"]).to be_frozen
+    expect(value).to be_frozen
+    expect(document).to be_frozen
+    expect(version).to be_frozen
+    expect([builtin, value, document, version])
+      .to all(satisfy { |result| Ractor.shareable?(result) })
+    expect(context.lookup_sequence("NoSuchSequence")).to be_nil
+  end
+
   it "prefers a registered spec over the builtin declaration" do
     context = Kaleidl::Context.new
     context.register_sequence(

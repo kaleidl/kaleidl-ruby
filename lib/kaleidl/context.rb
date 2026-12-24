@@ -16,7 +16,9 @@ module Kaleidl
   # The gem holds no other module-level state: the loaders, sequence
   # evaluation and the native engine are pure functions of their
   # arguments, and the built-in MN 112 tables are read-only declarations
-  # of the compiled extension.
+  # of the compiled extension. Every value a Context returns — profiles,
+  # sequence specs, rendered sequence values, the LML document, the
+  # version — is frozen, Ractor-shareable read-only content.
   class Context
     # Creates an empty Context: the built-in MN 112 sequences resolve
     # on demand from the core's declarations, the registry itself
@@ -32,7 +34,7 @@ module Kaleidl
     # registry. A registered name resolves before the built-in
     # declarations in {#lookup_sequence} and {#sequence_value}.
     def register_sequence(name, spec)
-      @sequences[name.to_s] = deep_freeze_copy(spec)
+      @sequences[name.to_s] = RactorSupport.deep_freeze_copy(spec)
       self
     end
 
@@ -43,18 +45,20 @@ module Kaleidl
     end
 
     # The sequence spec for +name+: a spec registered in this Context,
-    # else the built-in MN 112 declaration, else nil.
+    # else the built-in MN 112 declaration, else nil — a frozen,
+    # Ractor-shareable Hash either way.
     def lookup_sequence(name)
       name = name.to_s
-      @sequences[name] || Native.lookup_sequence(name)
+      @sequences[name] || RactorSupport.deep_freeze(Native.lookup_sequence(name))
     end
 
-    # Evaluates a sequence at a 1-based +position+. +sequence+ is a
-    # sequence name String or a spec Hash; a name resolves through the
-    # explicit +lookup+ map (name → spec), then this Context's
-    # registered specs, then the built-in MN 112 declarations.
+    # Evaluates a sequence at a 1-based +position+ and returns the frozen
+    # value String. +sequence+ is a sequence name String or a spec Hash;
+    # a name resolves through the explicit +lookup+ map (name → spec),
+    # then this Context's registered specs, then the built-in MN 112
+    # declarations.
     def sequence_value(sequence, position, lookup = nil)
-      Native.sequence_value(sequence, position, merged_lookup(lookup))
+      Native.sequence_value(sequence, position, merged_lookup(lookup)).freeze
     end
 
     # Loads a profile from a file path (`.yaml`/`.yml` parse as YAML,
@@ -74,9 +78,9 @@ module Kaleidl
     end
 
     # The canonical LML document for +profile+ (the inverse of
-    # {#load_lml}).
+    # {#load_lml}), a frozen String.
     def profile_to_lml(profile)
-      Native.profile_to_lml(profile)
+      Native.profile_to_lml(profile).freeze
     end
 
     # An {Engine} over +profile+ with the optional element-id →
@@ -85,9 +89,9 @@ module Kaleidl
       Engine.new(profile, labels, context: self)
     end
 
-    # The runtime version.
+    # The runtime version, a frozen String.
     def version
-      Native.version
+      Native.version.freeze
     end
 
     # Empties this Context's registered sequence registry and returns
@@ -109,23 +113,6 @@ module Kaleidl
       return explicit if @sequences.empty?
 
       @sequences.merge(explicit)
-    end
-
-    # A private copy of +value+ — String keys, every String / Array /
-    # Hash frozen — so the Context owns its registry.
-    def deep_freeze_copy(value)
-      case value
-      when Hash
-        value.each_with_object({}) do |(key, item), out|
-          out[key.to_s] = deep_freeze_copy(item)
-        end.freeze
-      when Array
-        value.map { |item| deep_freeze_copy(item) }.freeze
-      when String
-        value.dup.freeze
-      else
-        value
-      end
     end
   end
 end

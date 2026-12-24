@@ -4,14 +4,17 @@ module Kaleidl
   # One instance of a loaded profile — a LabelStyle, LabelContext,
   # Labeller, LabelTemplate, NumericSequence, CharacterSequence,
   # ContentElement or Label — with its declared +name+, its +type+ (the
-  # base class) and its +properties+.
+  # base class) and its +properties+. A record is a read-only value:
+  # frozen and Ractor-shareable, with +properties+ a deep-frozen copy
+  # (String keys) the record owns.
   class Instance
     attr_reader :name, :type, :properties
 
     def initialize(name:, type:, properties: {})
-      @name = name.to_s
-      @type = type.to_s
-      @properties = properties || {}
+      @name = name.to_s.dup.freeze
+      @type = type.to_s.dup.freeze
+      @properties = RactorSupport.deep_freeze_copy(properties || {})
+      freeze
     end
 
     # The referenced name of property +key+: a `{"ref" => Name}`
