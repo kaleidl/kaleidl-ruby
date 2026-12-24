@@ -2,7 +2,7 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
-## [Unreleased]
+## [0.1.30] - 2026-12-24
 
 ### Added
 
