@@ -99,6 +99,43 @@ RSpec.describe "Ractor conformance" do
     expect(Kaleidl.context.registered_sequence_names).to be_empty
   end
 
+  it "gives the main Ractor one default Context across its fibers and threads" do
+    Kaleidl.context.register_sequence(
+      "MainFiberSequence",
+      { "type" => "NumericSequence",
+        "properties" => { "format" => "roman_upper" } },
+    )
+    main = Kaleidl.context.object_id
+    fiber = Fiber.new { Kaleidl.context.object_id }.resume
+    thread = Thread.new { Kaleidl.context.object_id }.value
+    enumerator = Enumerator.new { |y| y << Kaleidl.context.object_id }.next
+    seen = Fiber.new do
+      Kaleidl.context.sequence_value("MainFiberSequence", 4)
+    end.resume
+
+    expect([fiber, thread, enumerator].uniq).to eq([main])
+    expect(seen).to eq("IV")
+  end
+
+  it "gives a worker Ractor one default Context across its fibers and threads" do
+    result = ractor_value(Ractor.new do
+      ctx = Kaleidl.context
+      ctx.register_sequence(
+        "WorkerFiberSequence",
+        { "type" => "NumericSequence",
+          "properties" => { "format" => "alpha_lower" } },
+      )
+      fiber = Fiber.new { Kaleidl.context.object_id }.resume
+      thread = Thread.new { Kaleidl.context.object_id }.value
+      enumerator = Enumerator.new { |y| y << Kaleidl.context.object_id }.next
+      seen = Fiber.new { Kaleidl.lookup_sequence("WorkerFiberSequence") }.resume
+      [fiber == ctx.object_id, thread == ctx.object_id, enumerator == ctx.object_id,
+       seen["properties"]["format"]]
+    end)
+
+    expect(result).to eq([true, true, true, "alpha_lower"])
+  end
+
   it "accepts a shareable Context across a Ractor boundary" do
     shared = Ractor.make_shareable(
       Kaleidl::Context.new.register_sequence(

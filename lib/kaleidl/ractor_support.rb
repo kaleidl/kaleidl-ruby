@@ -11,16 +11,21 @@ module Kaleidl
   # {Kaleidl::Context} — lives in that Ractor's own storage, so nothing
   # crosses a Ractor boundary.
   module RactorSupport
-    # Key for the per-Ractor bag in Thread.current[] (fiber-local: a
-    # Ractor's root fiber has its own copy — nothing is shared with any
-    # other Ractor).
+    # Key for the per-Ractor bag.
     STORE_KEY = :kaleidl_ractor_local
 
     module_function
 
-    # The calling Ractor's key/value store.
+    # The calling Ractor's key/value store: Ractor-local storage
+    # (`Ractor.current[]`, CRuby — one bag per Ractor, shared by that
+    # Ractor's threads and fibers, invisible to every other Ractor), or
+    # the thread-local fallback on engines without it.
     def store
-      Thread.current[STORE_KEY] ||= {}
+      if ractor_local?
+        ::Ractor.current[STORE_KEY] ||= {}
+      else
+        Thread.current[STORE_KEY] ||= {}
+      end
     end
 
     # The value stored under +key+ in the calling Ractor, built with the
@@ -30,6 +35,12 @@ module Kaleidl
       return current[key] if current.key?(key)
 
       current[key] = yield
+    end
+
+    # Whether the engine keeps the store per Ractor (`Ractor.current[]`).
+    def ractor_local?
+      defined?(::Ractor) && ::Ractor.current.respond_to?(:[]) &&
+        ::Ractor.current.respond_to?(:[]=)
     end
   end
 end

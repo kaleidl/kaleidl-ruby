@@ -2,6 +2,17 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- The default Context is per Ractor, not per thread or fiber: the
+  per-Ractor store moved from `Thread.current[]` (fiber-local — every
+  `Fiber` and `Thread` of a Ractor got its own `Kaleidl.context`, so a
+  sequence registered in one was invisible in another) to
+  `Ractor.current[]`, which one Ractor's threads and fibers share
+  (kaleidl/kaleidl-ruby#86).
+
 ## [0.1.30] - 2026-12-24
 
 ### Added
