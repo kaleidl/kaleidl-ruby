@@ -30,11 +30,9 @@ permissions:
   id-token: write
 
 jobs:
-  ci-data:
-    name: Fetch CI data
+  preflight:
+    name: Preflight
     runs-on: ubuntu-latest
-    outputs:
-      result: ${{ steps.fetch.outputs.result }}
     steps:
       - uses: actions/checkout@v7
 
@@ -46,28 +44,48 @@ jobs:
       - name: Assert the ext lock is consistent with the manifests
         run: cargo metadata --locked --format-version 1 > /dev/null
 
-      - id: fetch
-        uses: oxidize-rb/actions/fetch-ci-data@v1
-        with:
-          supported-ruby-platforms: |
-            exclude: [x64-mingw32]
-          stable-ruby-versions: |
-            only: [3.2, 3.3, 3.4, 4.0, 4.1]
-
   build:
     name: Cross-build gems
-    needs: ci-data
+    needs: preflight
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        ruby-platform: ${{ fromJSON(needs.ci-data.outputs.result).supported-ruby-platforms }}
+        # The oxidize-rb/rb-sys platform matrix, with the glibc Linux
+        # builds named -gnu: a bare x86_64-linux (aarch64-linux,
+        # arm-linux) gem also matches musl hosts, so a missing musl gem
+        # would resolve to the glibc binary there; -linux-gnu does not
+        # match a musl local platform, and a musl host falls back to its
+        # -linux-musl gem (or the ruby source gem). The x64-mingw32 leg
+        # is left out.
+        ruby-platform:
+          - aarch64-linux-gnu
+          - aarch64-linux-musl
+          - aarch64-mingw-ucrt
+          - arm-linux-gnu
+          - arm-linux-musl
+          - arm64-darwin
+          - x64-mingw-ucrt
+          - x86_64-darwin
+          - x86_64-linux-gnu
+          - x86_64-linux-musl
+        include:
+          # rb-sys publishes no arm-linux-gnu image (arm-linux carries no
+          # -gnu alias); the arm-linux image has the same
+          # arm-unknown-linux-gnueabihf toolchain, and RUBY_TARGET names
+          # the gem platform.
+          - ruby-platform: arm-linux-gnu
+            rcd-image: rbsys/arm-linux:docker-rake-compiler-dock-1.13
     steps:
       - uses: actions/checkout@v7
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
+
+      - name: Select the dock image for this platform
+        if: matrix.rcd-image
+        run: echo "RCD_IMAGE=${{ matrix.rcd-image }}" >> "$GITHUB_ENV"
 
       # Ruby 4.1 platform gems: rb_sys 0.9.130 pins rake-compiler-dock 1.12.0,
       # whose cross-rubies map has no Ruby 4.1. The rb-sys-dock images built
