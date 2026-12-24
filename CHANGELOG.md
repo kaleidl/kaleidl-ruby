@@ -15,6 +15,12 @@ All notable changes to the `kaleidl` gem are documented here.
   UCRT gems keep the 4.1 build from the preview1 image (4.1.0-preview2
   made `rb_len_t` 64-bit there, which magnus 0.9.4 cannot compile
   against; Windows has no ABI version check at load).
+- Release workflow: the darwin dock images now install the `file`
+  package so the rb-sys `osxcross-shebang.sh` can add the missing
+  `#!/bin/sh` line to the osxcross wrapper scripts. Without it the
+  4.1 darwin extension failed to compile rb-sys's stable-API shim and
+  imported `impl_rstring_len` / `impl_rstring_ptr` / `impl_rarray_len`
+  undefined (a "missing symbol called" crash at the first call).
 - Release workflow: a `dry_run` dispatch input builds every gem without
   pushing to rubygems.org.
 
