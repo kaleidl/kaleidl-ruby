@@ -2,6 +2,19 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- Release workflow: the Ruby 4.1 prebuilt extension was built against
+  4.1.0-preview1 (the rb-sys dock image's cross ruby), which Ruby
+  4.1.0-preview2 rejects with `incompatible ABI version of binary`. The
+  cross-build now rebuilds the rb-sys dock image on the rake-compiler-dock
+  1.13.0.rc2 base — which carries the 4.1.0-preview2 cross rubies — so the
+  `lib/kaleidl/4.1/` binary loads on the current Ruby 4.1.
+- Release workflow: a `dry_run` dispatch input builds every gem without
+  pushing to rubygems.org.
+
 ## [0.1.28] - 2026-12-24
 
 ### Added
