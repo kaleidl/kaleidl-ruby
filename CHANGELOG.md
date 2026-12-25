@@ -2,6 +2,15 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- Release workflow: the rb-sys dock Dockerfile and setup-script
+  downloads retry on transient `raw.githubusercontent.com` failures
+  (`--retry 5 --retry-all-errors`); two 0.1.31 cross-build legs were
+  lost to raw 503s before a rerun succeeded.
+
 ## [0.1.31] - 2026-12-25
 
 ### Changed
