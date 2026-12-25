@@ -111,10 +111,13 @@ jobs:
           suffix="${PLATFORM%-gnu}"
           docker_dir="$RUNNER_TEMP/rb-sys-docker"
           mkdir -p "$docker_dir/setup"
-          curl -fsSL "$base/Dockerfile.${suffix}" -o "$docker_dir/Dockerfile"
+          # raw.githubusercontent.com answers with transient 503s (two
+          # release legs were lost to them); retry before giving up.
+          curl_opts=(-fsSL --retry 5 --retry-delay 5 --retry-all-errors)
+          curl "${curl_opts[@]}" "$base/Dockerfile.${suffix}" -o "$docker_dir/Dockerfile"
           for f in cmake.sh delete-unused-files.sh lib.sh osxcross-shebang.sh \
                    rb-sys-dock.sh rubybashrc.sh rubygems.sh rustup.sh; do
-            curl -fsSL "$base/setup/$f" -o "$docker_dir/setup/$f"
+            curl "${curl_opts[@]}" "$base/setup/$f" -o "$docker_dir/setup/$f"
           done
           # The repo stores the setup scripts executable; curl does not.
           chmod +x "$docker_dir"/setup/*.sh
