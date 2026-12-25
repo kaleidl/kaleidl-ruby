@@ -75,11 +75,12 @@ jobs:
           - x86_64-linux-gnu
           - x86_64-linux-musl
         include:
-          # Windows UCRT 4.1.0-preview2 made rb_len_t 64-bit, which
-          # magnus 0.9.4 cannot compile against (c_long is 32-bit on
-          # Windows); the mingw gems keep the Ruby 4.1 build from the
-          # rb-sys preview1 dock image. Windows has no Ruby ABI version
-          # check at load.
+          # Windows UCRT made rb_len_t 64-bit from 4.1.0-preview2 on (4.1.0
+          # final keeps it), which magnus 0.9.4 cannot compile against
+          # (c_long is 32-bit on Windows); the mingw gems keep the Ruby
+          # 4.1 build from the rb-sys preview1 dock image. Windows has no
+          # Ruby ABI version check at load. Full 4.1 support for Windows
+          # waits on magnus rb_len_t: kaleidl/kaleidl-ruby#95.
           - ruby-platform: aarch64-mingw-ucrt
             rcd-image: rbsys/aarch64-mingw-ucrt:docker-rake-compiler-dock-1.13
           - ruby-platform: x64-mingw-ucrt
@@ -91,15 +92,16 @@ jobs:
         with:
           ruby-version: "3.4"
 
-      # Ruby 4.1 is a development line: its ABI version changed between
-      # 4.1.0-preview1 (the rb-sys rbsys/*:docker-rake-compiler-dock-1.13
-      # images) and 4.1.0-preview2 (what ruby/setup-ruby resolves "4.1"
-      # to), and Ruby refuses a binary built against the other ABI
-      # ("incompatible ABI version of binary"). Rebuild the rb-sys dock
-      # image on the rake-compiler-dock 1.13.0.rc2 ghcr base, which
-      # carries the 4.1.0-preview2 cross rubies: the rb-sys docker/
-      # Dockerfiles from the docker-rake-compiler-dock-1.13 branch with
-      # the base tag moved from rc1 to rc2.
+      # Ruby 4.1's ABI version changed between 4.1.0-preview1 (the rb-sys
+      # rbsys/*:docker-rake-compiler-dock-1.13 images) and 4.1.0-preview2,
+      # and Ruby refuses a binary built against the other ABI
+      # ("incompatible ABI version of binary"). Ruby 4.1.0 final keeps
+      # 4.1.0-preview2's ABI version (8), so a 4.1.0-preview2-built binary
+      # loads on the final release. Rebuild the rb-sys dock image on the
+      # rake-compiler-dock 1.13.0.rc2 ghcr base, which carries the
+      # 4.1.0-preview2 cross rubies: the rb-sys docker/ Dockerfiles from
+      # the docker-rake-compiler-dock-1.13 branch with the base tag moved
+      # from rc1 to rc2.
       - name: Build the 4.1.0-preview2 dock image
         if: ${{ !matrix.rcd-image }}
         env:

@@ -27,6 +27,14 @@ Prebuilt gems cover the major platforms (macOS, Linux, Windows, arm64 and
 x86_64) — no Rust toolchain needed. On an unsupported platform the source
 gem compiles the extension at install time.
 
+Ruby 3.2 through 4.1 are supported. The Ruby 4.1 binaries were built
+against 4.1.0-preview2, whose ABI version (8) Ruby 4.1.0 final keeps, so
+they load on the final release (the suite passes on a 4.1.0 runtime). One
+caveat: the **Windows** Ruby 4.1 binary is the 4.1.0-preview1 build —
+magnus 0.9.4 cannot compile against the final's 64-bit `rb_len_t` yet —
+and a source install on Windows Ruby 4.1 fails to compile for the same
+reason (kaleidl/kaleidl-ruby#95 tracks the fix).
+
 ## Usage
 
 ```ruby
