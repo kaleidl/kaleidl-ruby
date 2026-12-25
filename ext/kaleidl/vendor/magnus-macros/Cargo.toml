@@ -1,0 +1,21 @@
+# Vendored from magnus-macros 0.9.1 (crates.io), unchanged, so the
+# vendored magnus 0.9.4 next door can depend on it by path.
+[package]
+name = "magnus-macros"
+version = "0.9.1"
+edition = "2021"
+description = "Derive and proc macros for magnus"
+readme = false
+license = "MIT"
+repository = "https://github.com/matsadler/magnus"
+resolver = "3"
+
+[lib]
+name = "magnus_macros"
+path = "src/lib.rs"
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1.0.37"
+syn = "2"

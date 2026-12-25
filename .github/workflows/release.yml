@@ -74,17 +74,6 @@ jobs:
           - x86_64-darwin
           - x86_64-linux-gnu
           - x86_64-linux-musl
-        include:
-          # Windows UCRT made rb_len_t 64-bit from 4.1.0-preview2 on (4.1.0
-          # final keeps it), which magnus 0.9.4 cannot compile against
-          # (c_long is 32-bit on Windows); the mingw gems keep the Ruby
-          # 4.1 build from the rb-sys preview1 dock image. Windows has no
-          # Ruby ABI version check at load. Full 4.1 support for Windows
-          # waits on magnus rb_len_t: kaleidl/kaleidl-ruby#95.
-          - ruby-platform: aarch64-mingw-ucrt
-            rcd-image: rbsys/aarch64-mingw-ucrt:docker-rake-compiler-dock-1.13
-          - ruby-platform: x64-mingw-ucrt
-            rcd-image: rbsys/x64-mingw-ucrt:docker-rake-compiler-dock-1.13
     steps:
       - uses: actions/checkout@v7
 
@@ -96,14 +85,16 @@ jobs:
       # rbsys/*:docker-rake-compiler-dock-1.13 images) and 4.1.0-preview2,
       # and Ruby refuses a binary built against the other ABI
       # ("incompatible ABI version of binary"). Ruby 4.1.0 final keeps
-      # 4.1.0-preview2's ABI version (8), so a 4.1.0-preview2-built binary
-      # loads on the final release. Rebuild the rb-sys dock image on the
+      # 4.1.0-preview2's ABI version (8) and its 64-bit rb_len_t on
+      # Windows, so a 4.1.0-preview2-built binary is built for the final
+      # release on every platform — Windows included, since the gem builds
+      # against a vendored magnus carrying the rb_len_t patch
+      # (kaleidl/kaleidl-ruby#95). Rebuild the rb-sys dock image on the
       # rake-compiler-dock 1.13.0.rc2 ghcr base, which carries the
       # 4.1.0-preview2 cross rubies: the rb-sys docker/ Dockerfiles from
       # the docker-rake-compiler-dock-1.13 branch with the base tag moved
       # from rc1 to rc2.
-      - name: Build the 4.1.0-preview2 dock image
-        if: ${{ !matrix.rcd-image }}
+      - name: Build the Ruby 4.1 dock image
         env:
           PLATFORM: ${{ matrix.ruby-platform }}
         run: |
@@ -135,10 +126,6 @@ jobs:
           sed -i 's/install_packages /install_packages file /' "$docker_dir/Dockerfile"
           docker build -t "kaleidl-dock/$PLATFORM" -f "$docker_dir/Dockerfile" "$docker_dir"
           echo "RCD_IMAGE=kaleidl-dock/$PLATFORM" >> "$GITHUB_ENV"
-
-      - name: Use the rb-sys dock image for this platform
-        if: matrix.rcd-image
-        run: echo "RCD_IMAGE=${{ matrix.rcd-image }}" >> "$GITHUB_ENV"
 
       # The cross-gem build runs inside that image (rb-sys-dock honours
       # RCD_IMAGE over its default rbsys/<platform> tag). RUBY_CC_VERSION

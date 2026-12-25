@@ -2,6 +2,15 @@
 resolver = "2"
 members = ["ext/kaleidl"]
 
+# magnus 0.9.4 casts every length argument to c_long, which is 32-bit on
+# Windows and fails to compile against Ruby 4.1's 64-bit rb_len_t there.
+# Until an upstream magnus release carries the fix, the gem builds against
+# a vendored copy with the one-line type patch (ext/kaleidl/vendor/magnus;
+# kaleidl/kaleidl-ruby#95). The vendored directory ships in the gem so the
+# patch resolves in cross builds and source installs alike.
+[patch.crates-io]
+magnus = { path = "ext/kaleidl/vendor/magnus" }
+
 [profile.release]
 opt-level = 3
 lto = "off"

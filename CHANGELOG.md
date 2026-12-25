@@ -6,6 +6,16 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ### Fixed
 
+- Windows Ruby 4.1: the mingw-ucrt Ruby 4.1 extension is now built
+  against the 4.1.0-preview2 cross ruby — the 64-bit `rb_len_t` Windows
+  ABI that Ruby 4.1.0 final keeps — like every other platform, replacing
+  the 4.1.0-preview1 build that 0.1.29–0.1.32 shipped (Windows has no
+  ABI version check at load). magnus 0.9.4 casts lengths `as c_long`,
+  32-bit on Windows, so the gem builds against a vendored magnus 0.9.4
+  carrying the length-type patch (`ext/kaleidl/vendor/magnus`, a
+  `[patch.crates-io]` entry in the workspace manifest) until an upstream
+  magnus release does (kaleidl/kaleidl-ruby#95). The release workflow's
+  mingw-ucrt legs use the same dock image as the other platforms.
 - Release workflow: the rb-sys dock downloads retry for up to three
   minutes (`--retry 10 --retry-delay 10 --retry-max-time 180`); a
   0.1.32 cross-build leg met a raw.githubusercontent.com 503 outage
