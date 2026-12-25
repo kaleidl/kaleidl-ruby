@@ -2,6 +2,15 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- Release workflow: the rb-sys dock downloads retry for up to three
+  minutes (`--retry 10 --retry-delay 10 --retry-max-time 180`); a
+  0.1.32 cross-build leg met a raw.githubusercontent.com 503 outage
+  longer than the previous 25-second window.
+
 ## [0.1.32] - 2026-12-25
 
 ### Changed

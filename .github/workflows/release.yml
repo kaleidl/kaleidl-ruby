@@ -113,9 +113,10 @@ jobs:
           suffix="${PLATFORM%-gnu}"
           docker_dir="$RUNNER_TEMP/rb-sys-docker"
           mkdir -p "$docker_dir/setup"
-          # raw.githubusercontent.com answers with transient 503s (two
-          # release legs were lost to them); retry before giving up.
-          curl_opts=(-fsSL --retry 5 --retry-delay 5 --retry-all-errors)
+          # raw.githubusercontent.com answers with transient 503s (release
+          # legs were lost to them, once for longer than a 25 s window):
+          # retry for up to three minutes before giving up.
+          curl_opts=(-fsSL --retry 10 --retry-delay 10 --retry-max-time 180 --retry-all-errors)
           curl "${curl_opts[@]}" "$base/Dockerfile.${suffix}" -o "$docker_dir/Dockerfile"
           for f in cmake.sh delete-unused-files.sh lib.sh osxcross-shebang.sh \
                    rb-sys-dock.sh rubybashrc.sh rubygems.sh rustup.sh; do
