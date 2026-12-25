@@ -4,6 +4,15 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- README: Ruby 4.1.0 final status — the 4.1 platform gems (ABI version
+  8, built against 4.1.0-preview2, which the final keeps) load on the
+  final release and the suite passes on a 4.1.0 runtime; the Windows
+  Ruby 4.1 binary stays the 4.1.0-preview1 build because magnus 0.9.4
+  cannot compile against the final's 64-bit `rb_len_t`
+  (kaleidl/kaleidl-ruby#95). Release workflow comments updated to match.
+
 ### Fixed
 
 - Release workflow: the rb-sys dock Dockerfile and setup-script
