@@ -482,7 +482,7 @@ impl RArray {
     /// ```
     pub fn dup(self) -> Self {
         // rb_ary_subseq does a cheap copy-on-write
-        unsafe { Self::from_rb_value_unchecked(rb_ary_subseq(self.as_rb_value(), 0, c_long::MAX)) }
+        unsafe { Self::from_rb_value_unchecked(rb_ary_subseq(self.as_rb_value(), 0, crate::RLen::MAX)) }
     }
 
     /// Return the number of entries in `self` as a Rust [`usize`].
