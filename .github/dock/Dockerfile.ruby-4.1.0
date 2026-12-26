@@ -65,11 +65,16 @@ RUN set -eu; case "$PLATFORM" in \
     esac
 
 # Drop the base image's 4.1.0-preview2 cross ruby so 4.1.0 names only the
-# final build (config.yml keys for 4.1.0 that still point into the preview2
-# tree — rake-compiler's update-config keys by version, and the two trees
-# both say 4.1.0 — now point at the final tree).
+# final build. rake-compiler's update-config keys the rbconfig files by
+# version, and both trees say 4.1.0 (the final tree sorts last and wins);
+# any 4.1.0 entry still naming the preview2 tree goes with it, and every
+# remaining 4.1.0 entry must resolve to a file.
 RUN set -eu; \
     rm -rf /usr/local/rake-compiler/ruby/*/ruby-4.1.0-preview2; \
-    sed -i 's|/ruby-4\.1\.0-preview2/|/ruby-4.1.0/|g' /usr/local/rake-compiler/config.yml; \
-    grep -q 'ruby-4\.1\.0/lib/ruby/4\.1\.0' /usr/local/rake-compiler/config.yml
+    sed -i '/ruby-4\.1\.0-preview2/d' /usr/local/rake-compiler/config.yml; \
+    grep -E -- '-4\.1\.0:' /usr/local/rake-compiler/config.yml | while read -r line; do \
+      p="$(printf '%s' "$line" | sed -E 's/^[^:]+: "?([^"]+)"?$/\1/')"; \
+      [ -f "$p" ] || { echo "config.yml: 4.1.0 entry points at a missing file: $p" >&2; exit 1; }; \
+    done; \
+    grep -q -E -- '-4\.1\.0:.*ruby-4\.1\.0/lib/ruby/4\.1\.0/' /usr/local/rake-compiler/config.yml
 USER rubyuser
