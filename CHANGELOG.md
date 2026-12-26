@@ -2,6 +2,16 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- Release workflow: the dock images are built on the stable
+  rake-compiler-dock 1.13.0 base, which carries the Ruby 4.1.0 final
+  cross rubies, so the derived stage that rebuilt them on the rc2 base
+  (`.github/dock/Dockerfile.ruby-4.1.0` and the vendored musl patch) is
+  dropped (kaleidl/kaleidl-ruby#104).
+
 ## [0.1.34] - 2026-12-26
 
 ### Changed
