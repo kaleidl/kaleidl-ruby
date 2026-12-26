@@ -11,6 +11,11 @@ All notable changes to the `kaleidl` gem are documented here.
   cross rubies, so the derived stage that rebuilt them on the rc2 base
   (`.github/dock/Dockerfile.ruby-4.1.0` and the vendored musl patch) is
   dropped (kaleidl/kaleidl-ruby#104).
+- Prebuilt binaries are much smaller (kaleidl/kaleidl-ruby#106): the
+  release profile embeds line tables only (`debug = "line-tables-only"`)
+  and builds with thin LTO instead of full DWARF with LTO off. Linux
+  and Windows gems carried 15+ MB of DWARF per binary (78–88 MB per
+  gem); Rust panic backtraces still print file:line.
 
 ## [0.1.34] - 2026-12-26
 
