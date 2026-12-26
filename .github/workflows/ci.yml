@@ -29,9 +29,10 @@ jobs:
         # the macos leg proves the darwin build (arm64-darwin gems
         # ship); the windows leg proves the RubyInstaller mingw-ucrt
         # build (x64-mingw-ucrt + aarch64-mingw-ucrt gems ship).
-        # Ruby 4.1 rides as experimental until GA; ruby/setup-ruby
-        # has no Windows build of 4.1 preview yet, so that one leg
-        # waits for GA.
+        # Ruby 4.1 is GA since 4.1.0 and ruby/setup-ruby v1.350.0 ships
+        # its binaries for ubuntu and macos (so "4.1" resolves to 4.1.0
+        # there); ruby-builder has no Windows 4.1.0 asset yet, so the
+        # windows 4.1 leg still waits.
         os: [ubuntu-latest, macos-latest, windows-latest]
         ruby: ["3.2", "3.3", "3.4", "4.0", "4.1"]
         exclude:
