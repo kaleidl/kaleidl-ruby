@@ -77,4 +77,10 @@ RUN set -eu; \
       [ -f "$p" ] || { echo "config.yml: 4.1.0 entry points at a missing file: $p" >&2; exit 1; }; \
     done; \
     grep -q -E -- '-4\.1\.0:.*ruby-4\.1\.0/lib/ruby/4\.1\.0/' /usr/local/rake-compiler/config.yml
-USER rubyuser
+
+# rb-sys-dock starts the container as the image's default user and runs
+# rake-compiler-dock's `runas` (groupadd/useradd, then sudo as the mapped
+# user), which needs root — the base image's default. Restore it and the
+# default shell, so the image behaves like the one it derives from.
+SHELL ["/bin/sh", "-c"]
+USER root
