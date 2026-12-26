@@ -81,16 +81,20 @@ jobs:
         with:
           ruby-version: "3.4"
 
-      # Ruby 4.1 is a development line: its ABI version changed between
-      # 4.1.0-preview1 (the rb-sys rbsys/*:docker-rake-compiler-dock-1.13
-      # images) and 4.1.0-preview2 (what ruby/setup-ruby resolves "4.1"
-      # to), and Ruby refuses a binary built against the other ABI
-      # ("incompatible ABI version of binary"). Rebuild the rb-sys dock
-      # image on the rake-compiler-dock 1.13.0.rc2 ghcr base, which
-      # carries the 4.1.0-preview2 cross rubies: the rb-sys docker/
-      # Dockerfiles from the docker-rake-compiler-dock-1.13 branch with
-      # the base tag moved from rc1 to rc2.
-      - name: Build the 4.1.0-preview2 dock image
+      # Ruby 4.1's ABI version changed between 4.1.0-preview1 (the rb-sys
+      # rbsys/*:docker-rake-compiler-dock-1.13 images) and 4.1.0-preview2,
+      # and Ruby refuses a binary built against the other ABI
+      # ("incompatible ABI version of binary"). Ruby 4.1.0 final keeps
+      # 4.1.0-preview2's ABI version (8) and its 64-bit rb_len_t on
+      # Windows, so a 4.1.0-preview2-built binary is built for the final
+      # release on every platform — Windows included, since the gem builds
+      # against a vendored magnus carrying the rb_len_t patch
+      # (kaleidl/kaleidl-ruby#95). Rebuild the rb-sys dock image on the
+      # rake-compiler-dock 1.13.0.rc2 ghcr base, which carries the
+      # 4.1.0-preview2 cross rubies: the rb-sys docker/ Dockerfiles from
+      # the docker-rake-compiler-dock-1.13 branch with the base tag moved
+      # from rc1 to rc2.
+      - name: Build the Ruby 4.1 dock image
         env:
           PLATFORM: ${{ matrix.ruby-platform }}
         run: |
@@ -100,12 +104,26 @@ jobs:
           suffix="${PLATFORM%-gnu}"
           docker_dir="$RUNNER_TEMP/rb-sys-docker"
           mkdir -p "$docker_dir/setup"
-          curl -fsSL "$base/Dockerfile.${suffix}" -o "$docker_dir/Dockerfile"
+          # raw.githubusercontent.com answers with transient 503s (release
+          # legs were lost to them, once for longer than a 25 s window):
+          # retry for up to three minutes before giving up.
+          curl_opts=(-fsSL --retry 10 --retry-delay 10 --retry-max-time 180 --retry-all-errors)
+          curl "${curl_opts[@]}" "$base/Dockerfile.${suffix}" -o "$docker_dir/Dockerfile"
           for f in cmake.sh delete-unused-files.sh lib.sh osxcross-shebang.sh \
                    rb-sys-dock.sh rubybashrc.sh rubygems.sh rustup.sh; do
-            curl -fsSL "$base/setup/$f" -o "$docker_dir/setup/$f"
+            curl "${curl_opts[@]}" "$base/setup/$f" -o "$docker_dir/setup/$f"
           done
+          # The repo stores the setup scripts executable; curl does not.
+          chmod +x "$docker_dir"/setup/*.sh
           sed -i 's/1\.13\.0\.rc1/1.13.0.rc2/' "$docker_dir/Dockerfile"
+          # The darwin images' osxcross wrappers (aarch64-apple-darwin-cc
+          # ...) are shebang-less scripts; the rb-sys Dockerfile runs
+          # osxcross-shebang.sh to add the missing #!/bin/sh, but that
+          # script calls `file`, which the images do not install. Without
+          # the shebang rb-sys's stable-API compiled.c fails to compile
+          # on darwin (the 4.1 extension imports impl_rstring_len & co.
+          # undefined). Install `file` so the rewrite runs.
+          sed -i 's/install_packages /install_packages file /' "$docker_dir/Dockerfile"
           docker build -t "kaleidl-dock/$PLATFORM" -f "$docker_dir/Dockerfile" "$docker_dir"
           echo "RCD_IMAGE=kaleidl-dock/$PLATFORM" >> "$GITHUB_ENV"
 
