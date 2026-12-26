@@ -177,7 +177,7 @@ jobs:
 
       - name: Configure RubyGems credentials (Trusted Publishing)
         if: ${{ !inputs.dry_run }}
-        uses: rubygems/configure-rubygems-credentials@v2.1.0
+        uses: rubygems/configure-rubygems-credentials@v2.2.0
 
       - name: Push the gems to rubygems.org
         if: ${{ !inputs.dry_run }}
