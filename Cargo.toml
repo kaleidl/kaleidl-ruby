@@ -11,8 +11,12 @@ members = ["ext/kaleidl"]
 [patch.crates-io]
 magnus = { path = "ext/kaleidl/vendor/magnus" }
 
+# Lean prebuilt binaries (kaleidl/kaleidl-ruby#106): full DWARF was
+# embedded in the Linux and Windows gems (76–88 MB each, five API
+# versions per gem); line tables keep file:line in Rust panic backtraces
+# at a fraction of the size, and thin LTO folds the core in.
 [profile.release]
 opt-level = 3
-lto = "off"
+lto = "thin"
 codegen-units = 1
-debug = true
+debug = "line-tables-only"
