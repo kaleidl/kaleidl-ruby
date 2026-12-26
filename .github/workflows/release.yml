@@ -84,17 +84,17 @@ jobs:
       # Ruby 4.1's ABI version changed between 4.1.0-preview1 (the rb-sys
       # rbsys/*:docker-rake-compiler-dock-1.13 images) and 4.1.0-preview2,
       # and Ruby refuses a binary built against the other ABI
-      # ("incompatible ABI version of binary"). Ruby 4.1.0 final keeps
-      # 4.1.0-preview2's ABI version (8) and its 64-bit rb_len_t on
-      # Windows, so a 4.1.0-preview2-built binary is built for the final
-      # release on every platform — Windows included, since the gem builds
-      # against a vendored magnus carrying the rb_len_t patch
-      # (kaleidl/kaleidl-ruby#95). Rebuild the rb-sys dock image on the
-      # rake-compiler-dock 1.13.0.rc2 ghcr base, which carries the
-      # 4.1.0-preview2 cross rubies: the rb-sys docker/ Dockerfiles from
-      # the docker-rake-compiler-dock-1.13 branch with the base tag moved
-      # from rc1 to rc2.
-      - name: Build the Ruby 4.1 dock image
+      # ("incompatible ABI version of binary"). The rake-compiler-dock
+      # 1.13.0.rc2 ghcr base carries the 4.1.0-preview2 cross rubies (ABI
+      # 8, the 64-bit rb_len_t on Windows that 4.1.0 final keeps); the
+      # stable image with the 4.1.0 final cross rubies is not released yet
+      # (rake-compiler-dock#222), so the second stage below rebuilds the
+      # 4.1.0 final cross ruby on top with rake-compiler-dock's own recipe
+      # (rake-compiler-dock#224/#226) — every platform's 4.1 binary is
+      # built against Ruby 4.1.0 final. Windows compiles through the
+      # vendored magnus carrying the rb_len_t patch
+      # (kaleidl/kaleidl-ruby#95).
+      - name: Build the Ruby 4.1.0 dock image
         env:
           PLATFORM: ${{ matrix.ruby-platform }}
         run: |
@@ -124,7 +124,14 @@ jobs:
           # on darwin (the 4.1 extension imports impl_rstring_len & co.
           # undefined). Install `file` so the rewrite runs.
           sed -i 's/install_packages /install_packages file /' "$docker_dir/Dockerfile"
-          docker build -t "kaleidl-dock/$PLATFORM" -f "$docker_dir/Dockerfile" "$docker_dir"
+          docker build -t "kaleidl-dock/$PLATFORM-base" -f "$docker_dir/Dockerfile" "$docker_dir"
+          # Stage two: the Ruby 4.1.0 final cross ruby over the rc2 image's
+          # 4.1.0-preview2 one (.github/dock/Dockerfile.ruby-4.1.0).
+          final_dir="$RUNNER_TEMP/ruby-4-1-0-final"
+          mkdir -p "$final_dir"
+          cp .github/dock/Dockerfile.ruby-4.1.0 "$final_dir/Dockerfile"
+          cp -R .github/dock/ruby-4.1.0 "$final_dir/"
+          docker build --build-arg "PLATFORM=$PLATFORM" -t "kaleidl-dock/$PLATFORM" -f "$final_dir/Dockerfile" "$final_dir"
           echo "RCD_IMAGE=kaleidl-dock/$PLATFORM" >> "$GITHUB_ENV"
 
       # The cross-gem build runs inside that image (rb-sys-dock honours
@@ -140,7 +147,7 @@ jobs:
           platform: ${{ matrix.ruby-platform }}
           # rb-sys-dock requires --tag (RCD_IMAGE_VERSION) to be set even
           # when RCD_IMAGE selects the image; the value only names it.
-          tag: "kaleidl-preview2"
+          tag: "kaleidl-4.1.0-final"
 
       - uses: actions/upload-artifact@v7
         with:
