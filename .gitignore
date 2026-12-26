@@ -6,10 +6,11 @@ tmp/
 pkg/
 *.gem
 
-# Bundler
+# Bundler (the repo-root vendor/ only: ext/kaleidl/vendor holds the
+# vendored magnus source that ships in the gem)
 .bundle/
 Gemfile.lock
-vendor/
+/vendor/
 
 # Locally compiled rb-sys artifacts (the compile task output is never
 # tracked; lib/kaleidl.rb requires it after `rake compile`)

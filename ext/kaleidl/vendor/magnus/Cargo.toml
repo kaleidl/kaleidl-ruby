@@ -1,0 +1,43 @@
+# Vendored from magnus 0.9.4 (crates.io) with one local patch: Ruby 4.1's
+# 64-bit rb_len_t on Windows (see src/lib.rs, `RLen`). Upstream 0.9.4 and
+# the 0.10 main branch still cast lengths to c_long, which is 32-bit on
+# Windows and fails to compile against Ruby 4.1 there
+# (kaleidl/kaleidl-ruby#95). The manifest is the crate's original with the
+# workspace, example, test and dev-dependency sections dropped; the
+# source is unchanged except for the patch.
+[package]
+name = "magnus"
+version = "0.9.4"
+edition = "2024"
+rust-version = "1.85"
+build = "build.rs"
+description = "High level Ruby bindings. Write Ruby extension gems in Rust, or call Ruby code from a Rust binary."
+keywords = ["ruby", "rubygem", "extension", "gem"]
+categories = ["api-bindings", "development-tools::ffi"]
+repository = "https://github.com/matsadler/magnus"
+documentation = "https://docs.rs/magnus/"
+license = "MIT"
+readme = false
+
+[features]
+default = ["old-api", "io"]
+bytes = ["dep:bytes"]
+chrono = ["dep:chrono"]
+embed = ["rb-sys/link-ruby"]
+old-api = []
+rb-sys = []
+io = []
+
+[dependencies]
+bytes = { version = "1", optional = true }
+chrono = { version = "0.4.38", optional = true }
+magnus-macros = { version = "0.9.1", path = "../magnus-macros" }
+rb-sys = { version = "0.9.124", default-features = false, features = [
+    "bindgen-rbimpls",
+    "bindgen-deprecated-types",
+    "stable-api",
+] }
+seq-macro = "0.3"
+
+[build-dependencies]
+rb-sys-env = "0.2.3"

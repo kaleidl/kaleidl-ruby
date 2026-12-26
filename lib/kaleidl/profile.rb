@@ -5,14 +5,18 @@ module Kaleidl
   # {Instance} records, with the typed lookups and name listings the
   # fleet's runtimes and ports expose — the LabelStyle instance, the
   # per-base-class lookups (labeller, context, template, sequence,
-  # element, label) and the four name listings.
+  # element, label) and the four name listings. A profile is loaded
+  # data and a read-only value: frozen and Ractor-shareable, so load it
+  # once and hand the same object to every worker.
   class Profile
-    # The instances, in the profile's declaration order.
+    # The instances, in the profile's declaration order (a frozen Array
+    # of frozen {Instance} records).
     attr_reader :instances
 
     def initialize(instances)
-      @instances = instances.to_a
-      @by_name = @instances.to_h { |instance| [instance.name, instance] }
+      @instances = instances.to_a.dup.freeze
+      @by_name = @instances.to_h { |instance| [instance.name, instance] }.freeze
+      freeze
     end
 
     # The instance named +name+, or nil.
@@ -77,9 +81,9 @@ module Kaleidl
     # {Kaleidl.load_lml}): `instance Name < Type { ... }` headers,
     # `ref:(Name)` references, quoted strings and prose definitions —
     # the same writer the pure-Ruby reference exposes as
-    # {Kaleidl::Profile#to_lml}.
+    # {Kaleidl::Profile#to_lml}. A frozen String.
     def to_lml
-      Native.profile_to_lml(self)
+      Native.profile_to_lml(self).freeze
     end
 
     # The loader Hash form (`{ "instances" => [...] }`) — what the

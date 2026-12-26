@@ -6,6 +6,13 @@ module Kaleidl
   # 0.1.9 and continues in lockstep with the fleet.
   autoload :VERSION, "kaleidl/version"
 
+  # Per-Ractor storage for the default Context.
+  autoload :RactorSupport, "kaleidl/ractor_support"
+
+  # The operating state of a run: the sequence registry and the engine
+  # builder. {Kaleidl.context} keeps the calling Ractor's default.
+  autoload :Context, "kaleidl/context"
+
   # One element in the content tree — passed to {Kaleidl::Engine#label}.
   autoload :ContentElement, "kaleidl/content_element"
 
@@ -50,37 +57,61 @@ module Kaleidl
   end
 
   class << self
+    # The calling Ractor's default {Kaleidl::Context}: created on first
+    # use and kept in that Ractor's own storage, so no context state
+    # crosses a Ractor boundary. The module-level operations below
+    # delegate here; pass an explicit `context:` to use another
+    # {Kaleidl::Context}.
+    def context
+      RactorSupport.fetch(:context) { Context.new }
+    end
+
     # Loads a profile from a file path (`.yaml`/`.yml` parse as YAML,
     # anything else as the LML realization) → {Kaleidl::Profile}.
-    def load_profile(path)
-      Native.load_profile(path.to_s)
+    def load_profile(path, context: nil)
+      (context || self.context).load_profile(path)
     end
 
     # Parses a YAML profile source string → {Kaleidl::Profile}.
-    def load_yaml(source)
-      Native.load_yaml(source.to_s)
+    def load_yaml(source, context: nil)
+      (context || self.context).load_yaml(source)
     end
 
     # Parses an LML profile source string → {Kaleidl::Profile}.
-    def load_lml(source)
-      Native.load_lml(source.to_s)
+    def load_lml(source, context: nil)
+      (context || self.context).load_lml(source)
     end
 
     # Evaluates a sequence model at a 1-based +position+; +sequence+ is
-    # a registry name or a spec Hash, +lookup+ an optional
-    # name → spec Hash map consulted before the builtin MN 112 registry.
-    def sequence_value(sequence, position, lookup = nil)
-      Native.sequence_value(sequence, position, lookup)
+    # a sequence name (resolved through +lookup+, the context's
+    # registered specs, then the builtin MN 112 registry) or a spec
+    # Hash.
+    def sequence_value(sequence, position, lookup = nil, context: nil)
+      (context || self.context).sequence_value(sequence, position, lookup)
     end
 
-    # The builtin MN 112 sequence spec Hash for +name+, or nil.
-    def lookup_sequence(name)
-      Native.lookup_sequence(name.to_s)
+    # The sequence spec Hash for +name+ in the context's registry or
+    # the builtin MN 112 declarations, or nil.
+    def lookup_sequence(name, context: nil)
+      (context || self.context).lookup_sequence(name)
     end
 
     # The runtime version (extension crate == gem version).
-    def version
-      Native.version
+    def version(context: nil)
+      (context || self.context).version
+    end
+
+    # Resolves the autoload tree in the calling (main) Ractor: a worker
+    # Ractor's first call must touch only loaded code (Ruby < 4.0 cannot
+    # require or autoload inside a non-main Ractor). Called at load;
+    # idempotent.
+    def warm!
+      VERSION
+      [RactorSupport, Context, ContentElement, Instance, Profile, Label,
+       Engine].each(&:name)
+      self
     end
   end
 end
+
+Kaleidl.warm!
