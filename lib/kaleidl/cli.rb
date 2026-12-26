@@ -1,0 +1,133 @@
+# frozen_string_literal: true
+
+require "optparse"
+require "json"
+
+module Kaleidl
+  # The `kaleidl` command line: label a document tree, print a profile's
+  # canonical LML, validate profiles, print the versions.
+  module CLI
+    USAGE = <<~USAGE
+      usage: kaleidl <command> [options] [args]
+
+      commands:
+        label PROFILE DOCUMENT [--catalog FILE] [--format json|text]
+            label the document tree with the profile; prints the labels
+            keyed by element id (assignment and reference)
+        to-lml PROFILE
+            print the canonical LML realization of a profile
+        validate PROFILE...
+            load each profile; the first failure exits 1
+        version
+            the gem version and the engine (core) version
+
+      A profile path ending in .yaml or .yml parses as YAML, anything else
+      as LML. A document is JSON in the testsuite vectors' shape: a "root"
+      element (or the bare element) carrying id, type, context,
+      definition, number and children.
+    USAGE
+
+    # A CLI-level error carrying its exit status.
+    class Failure < StandardError
+      attr_reader :status
+
+      def initialize(message, status = 1)
+        super(message)
+        @status = status
+      end
+    end
+
+    module_function
+
+    # Runs the command line and returns the process exit status.
+    def run(argv)
+      command, *rest = argv
+      case command
+      when "label" then label(rest)
+      when "to-lml" then to_lml(rest)
+      when "validate" then validate(rest)
+      when "version", "--version", "-v" then version
+      when "help", "--help", "-h" then $stdout.puts(USAGE) || 0
+      when nil then raise Failure.new("no command given (see `kaleidl help`)", 2)
+      else raise Failure.new("unknown command #{command.inspect} (see `kaleidl help`)", 2)
+      end
+    rescue Failure => e
+      warn "kaleidl: #{e.message}"
+      e.status
+    rescue Kaleidl::Error, OptionParser::ParseError, JSON::ParserError, Errno::ENOENT => e
+      warn "kaleidl: #{e.message}"
+      1
+    end
+
+    def label(argv)
+      catalog_path = nil
+      format = "json"
+      OptionParser.new do |opts|
+        opts.banner = "usage: kaleidl label [--catalog FILE] [--format json|text] PROFILE DOCUMENT"
+        opts.on("--catalog FILE", "host label catalog: JSON message id -> Fluent pattern") { |v| catalog_path = v }
+        opts.on("--format FORMAT", %w[json text], "json (default) or text") { |v| format = v }
+      end.parse!(argv)
+      profile_path, document_path = argv
+      unless profile_path && document_path
+        raise Failure.new("usage: kaleidl label [--catalog FILE] [--format json|text] PROFILE DOCUMENT", 2)
+      end
+
+      profile = Kaleidl.load_profile(profile_path)
+      document = JSON.parse(File.read(document_path))
+      root = document.is_a?(Hash) && document.key?("root") ? document["root"] : document
+      catalog = catalog_path ? JSON.parse(File.read(catalog_path)) : {}
+      labels = Kaleidl::Engine.new(profile, catalog).label(build_element(root)).labels_by_element_id
+
+      if format == "text"
+        labels.each { |id, label| $stdout.puts "#{id}\t#{label.value}\t#{label.reference}" }
+      else
+        out = labels.to_h do |id, label|
+          [id, { "assignment" => label.value, "reference" => label.reference }]
+        end
+        $stdout.puts JSON.generate(out)
+      end
+      0
+    end
+
+    def build_element(node)
+      unless node.is_a?(Hash) && node["type"]
+        raise Failure.new("a document element is a JSON object with a type")
+      end
+
+      element = Kaleidl::ContentElement.new(
+        id: node["id"], type: node["type"], context: node["context"],
+        definition: node["definition"], number: node["number"]
+      )
+      (node["children"] || []).each { |child| element.add_child(build_element(child)) }
+      element
+    end
+
+    def to_lml(argv)
+      profile_path = argv.first
+      raise Failure.new("usage: kaleidl to-lml PROFILE", 2) unless profile_path
+
+      lml = Kaleidl.load_profile(profile_path).to_lml
+      $stdout.print(lml.end_with?("\n") ? lml : "#{lml}\n")
+      0
+    end
+
+    def validate(argv)
+      raise Failure.new("usage: kaleidl validate PROFILE...", 2) if argv.empty?
+
+      status = 0
+      argv.each do |path|
+        profile = Kaleidl.load_profile(path)
+        $stdout.puts "ok\t#{path}\t#{profile.instances.size} instances"
+      rescue Kaleidl::Error => e
+        warn "kaleidl: #{path}: #{e.message}"
+        status = 1
+      end
+      status
+    end
+
+    def version
+      $stdout.puts "kaleidl #{Kaleidl::VERSION} (engine #{Kaleidl.version})"
+      0
+    end
+  end
+end

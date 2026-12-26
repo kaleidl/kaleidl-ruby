@@ -1,0 +1,175 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require "open3"
+require "rbconfig"
+require "stringio"
+require "tmpdir"
+
+# The `kaleidl` command line (kaleidl/kaleidl-ruby#107): the same labels
+# as the engine, over the testsuite vectors, in-process and through the
+# shipped executable.
+RSpec.describe Kaleidl::CLI do
+  let(:exe) { File.expand_path("../exe/kaleidl", __dir__) }
+  let(:lib) { File.expand_path("../lib", __dir__) }
+  let(:profile) { File.join(VECTORS, "profiles", "iso_iec_label_style.yaml") }
+  let(:profile_lml) { File.join(VECTORS, "profiles", "iso_iec_label_style.lml") }
+  let(:document) { File.join(VECTORS, "documents", "golden-tree.json") }
+  let(:expected) { JSON.parse(File.read(File.join(VECTORS, "expected", "golden-tree-labels.json"))) }
+
+  # [status, stdout, stderr] of an in-process run.
+  def run_cli(*argv)
+    out, err = capture_run { described_class.run(argv) }
+    [capture_status, out, err]
+  end
+
+  def capture_status
+    @status
+  end
+  def capture_run
+    @status = nil
+    out, err = StringIO.new, StringIO.new
+    old_out, old_err = $stdout, $stderr
+    $stdout, $stderr = out, err
+    @status = yield
+    [out.string, err.string]
+  ensure
+    $stdout, $stderr = old_out, old_err
+  end
+
+  def file_with(object, suffix)
+    file = File.join(Dir.mktmpdir, "case#{suffix}")
+    File.write(file, object.is_a?(String) ? object : JSON.generate(object))
+    file
+  end
+
+  describe "label" do
+    it "prints the golden-tree labels keyed by element id, as JSON" do
+      status, output, = run_cli("label", profile, document)
+      expect(status).to eq(0)
+      expect(JSON.parse(output)).to eq(expected)
+    end
+
+    it "takes the LML realization of the same profile to the same labels" do
+      status, output, = run_cli("label", profile_lml, document)
+      expect(status).to eq(0)
+      expect(JSON.parse(output)).to eq(expected)
+    end
+
+    it "prints id, assignment and reference per line with --format text" do
+      status, output, = run_cli("label", profile, document, "--format", "text")
+      expect(status).to eq(0)
+      rows = output.lines.map { |line| line.chomp.split("\t") }
+      expect(rows.to_h { |id, assignment, _| [id, assignment] })
+        .to eq(expected.transform_values { |label| label["assignment"] })
+      expect(rows.to_h { |id, _, reference| [id, reference] })
+        .to eq(expected.transform_values { |label| label["reference"] })
+    end
+
+    it "applies a host label catalog (--catalog): the -fr vector" do
+      status, output, = run_cli(
+        "label",
+        File.join(VECTORS, "profiles", "vocab-label-style.yaml"),
+        File.join(VECTORS, "documents", "vocab-tree.json"),
+        "--catalog", File.join(VECTORS, "documents", "labels-fr.json")
+      )
+      want = JSON.parse(File.read(File.join(VECTORS, "expected", "vocab-tree-labels-fr.json")))
+      expect(status).to eq(0)
+      expect(JSON.parse(output)).to eq(want)
+    end
+
+    it "refuses a document whose element has no type, with exit 1" do
+      status, _, err = run_cli("label", profile, file_with({ "children" => [] }, ".json"))
+      expect(status).to eq(1)
+      expect(err).to include("a document element is a JSON object with a type")
+    end
+
+    it "is a usage error without a document" do
+      status, _, err = run_cli("label", profile)
+      expect(status).to eq(2)
+      expect(err).to include("usage: kaleidl label")
+    end
+  end
+
+  describe "to-lml" do
+    it "prints the canonical LML of a YAML realization, which round-trips" do
+      status, output, = run_cli("to-lml", profile)
+      expect(status).to eq(0)
+      expect(output.end_with?("\n")).to be(true)
+      expect(Kaleidl.load_lml(output).to_lml).to eq(output)
+      expect(output).to eq(Kaleidl.load_profile(profile).to_lml)
+    end
+  end
+
+  describe "validate" do
+    it "reports each profile and exits 0" do
+      status, output, = run_cli("validate", profile, profile_lml)
+      expect(status).to eq(0)
+      expect(output.lines.size).to eq(2)
+      expect(output).to match(/^ok\t#{Regexp.escape(profile)}\t\d+ instances$/)
+    end
+
+    it "exits 1 on a profile that fails to load, after validating the rest" do
+      broken = file_with({ "schema" => "not-a-schema", "instances" => [] }, ".yaml")
+      status, output, err = run_cli("validate", broken, profile)
+      expect(status).to eq(1)
+      expect(err).to include("kaleidl: #{broken}: ")
+      expect(output).to match(/^ok\t#{Regexp.escape(profile)}\t\d+ instances$/)
+    end
+  end
+
+  describe "version" do
+    it "prints the gem version and the engine version" do
+      status, output, = run_cli("version")
+      expect(status).to eq(0)
+      expect(output).to eq("kaleidl #{Kaleidl::VERSION} (engine #{Kaleidl.version})\n")
+    end
+  end
+
+  describe "no or unknown command" do
+    it "exits 2 on no command" do
+      status, _, err = run_cli
+      expect(status).to eq(2)
+      expect(err).to include("no command given")
+    end
+
+    it "exits 2 on an unknown command" do
+      status, _, err = run_cli("frobnicate")
+      expect(status).to eq(2)
+      expect(err).to include('unknown command "frobnicate"')
+    end
+
+    it "prints the usage on help" do
+      status, output, = run_cli("help")
+      expect(status).to eq(0)
+      expect(output).to include("usage: kaleidl <command>")
+    end
+  end
+
+  describe "the executable" do
+    def run_exe(*argv)
+      Open3.capture3({ "RUBYLIB" => lib }, RbConfig.ruby, exe, *argv)
+    end
+
+    it "labels golden-tree.json to the expected map" do
+      out, err, status = run_exe("label", profile, document)
+      expect(err).to be_empty
+      expect(status.exitstatus).to eq(0)
+      expect(JSON.parse(out)).to eq(expected)
+    end
+
+    it "exits 1 on a missing document, saying why" do
+      out, err, status = run_exe("label", profile, "/nonexistent/document.json")
+      expect(out).to be_empty
+      expect(status.exitstatus).to eq(1)
+      expect(err).to include("kaleidl: ")
+    end
+
+    it "prints the version" do
+      out, err, status = run_exe("version")
+      expect(err).to be_empty
+      expect(status.exitstatus).to eq(0)
+      expect(out).to eq("kaleidl #{Kaleidl::VERSION} (engine #{Kaleidl.version})\n")
+    end
+  end
+end

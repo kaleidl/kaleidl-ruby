@@ -74,6 +74,27 @@ and the label words switch language with a dictionary you pass to
 The same worked documents are run against every runtime on every change —
 the labels are identical across platforms.
 
+## Command line
+
+`gem install kaleidl` puts `kaleidl` on PATH:
+
+```sh
+kaleidl label iso_iec_label_style.yaml document.json     # labels keyed by element id (JSON)
+kaleidl label iso_iec_label_style.yaml document.json --format text
+kaleidl label vocab-label-style.yaml vocab-tree.json --catalog labels-fr.json
+kaleidl to-lml iso_iec_label_style.yaml                  # the canonical LML realization
+kaleidl validate iso_iec_label_style.yaml other.yaml     # load each profile; exit 1 on failure
+kaleidl version                                          # gem version and engine version
+```
+
+A profile path ending in `.yaml`/`.yml` parses as YAML, anything else as
+LML. The document is the testsuite vectors' JSON shape: a `root` element
+(or the bare element) with `id`, `type`, `context`, `definition`,
+`number` and `children`. `label` prints the same `{assignment,
+reference}` map `Kaleidl::Engine#label` returns; `--catalog` takes a
+host label catalog (MN 112 label catalog messages). Errors print to
+stderr with the typed error's message and exit 1; usage errors exit 2.
+
 ## Working with profiles
 
 The loaders return a `Kaleidl::Profile` — the profile's instance table as

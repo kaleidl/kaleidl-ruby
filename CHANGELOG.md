@@ -4,6 +4,18 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- The `kaleidl` command line (kaleidl/kaleidl-ruby#107): the gem ships
+  `exe/kaleidl` — `kaleidl label PROFILE DOCUMENT [--catalog FILE]
+  [--format json|text]` prints the labels keyed by element id
+  (`assignment` and `reference`) for a document tree in the testsuite
+  vectors' JSON shape; `kaleidl to-lml PROFILE` prints the canonical
+  LML realization; `kaleidl validate PROFILE...` loads each profile
+  (exit 1 on the first failure); `kaleidl version` prints the gem and
+  engine versions. A profile parses as YAML when its path ends in
+  `.yaml`/`.yml`, otherwise as LML.
+
 ### Changed
 
 - Release workflow: the dock images are built on the stable

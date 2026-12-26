@@ -30,6 +30,9 @@ module Kaleidl
   # assigns each element its label.
   autoload :Engine, "kaleidl/engine"
 
+  # The `kaleidl` command line (exe/kaleidl).
+  autoload :CLI, "kaleidl/cli"
+
   # The compiled magnus extension (Kaleidl::Native). All behavior lives
   # in the kaleidl-rs core it pins; this module converts Ruby ⇄ the
   # core's data model.

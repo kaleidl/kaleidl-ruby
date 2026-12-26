@@ -31,7 +31,7 @@ Gem::Specification.new do |spec|
   # `gem install kaleidl` compiles it via the rb-sys compile task.
   spec.extensions = ["ext/kaleidl/extconf.rb"]
 
-  spec.files = Dir.glob("{lib,ext,.cargo}/**/*") + %w[
+  spec.files = Dir.glob("{lib,exe,ext,.cargo}/**/*") + %w[
     CHANGELOG.md
     Cargo.toml
     Cargo.lock
@@ -47,6 +47,10 @@ Gem::Specification.new do |spec|
   # source and never ship in the gem.
   spec.files.reject! { |f| f =~ /\.(so|bundle|dylib|dll)\Z/ }
   spec.require_paths = ["lib"]
+
+  # The `kaleidl` command line (kaleidl/kaleidl-ruby#107).
+  spec.bindir = "exe"
+  spec.executables = ["kaleidl"]
 
   spec.required_ruby_version = ">= 3.1"
 
