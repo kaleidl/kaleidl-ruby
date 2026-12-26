@@ -31,6 +31,8 @@ RSpec.describe KaleidlAsciidoctor::Numbering do
       [[requirements]]
       == Requirements
 
+      See <<scope>>, <<tab_params>> and <<annex_a>>.
+
       [[list_config]]
       .Configuration items
       . First
@@ -41,6 +43,10 @@ RSpec.describe KaleidlAsciidoctor::Numbering do
       [appendix]
       [[annex_a]]
       == Extra
+
+      [[fig_a1]]
+      .Annex figure
+      image::anx.png[alt=Annex figure]
 
       [[annex_a_intro]]
       === Annex detail
@@ -80,6 +86,7 @@ RSpec.describe KaleidlAsciidoctor::Numbering do
   it "labels an appendix as an annex and its sections as annex clauses" do
     expect(row("annex_a")).to eq(["Annex A", "Annex A"])
     expect(row("annex_a_intro")).to eq(["A.1", "Clause A.1"])
+    expect(row("fig_a1")).to eq(["Figure A.1", "Figure A.1"])
   end
 
   it "prefixes the section titles with the assignment" do
@@ -91,12 +98,22 @@ RSpec.describe KaleidlAsciidoctor::Numbering do
     )
   end
 
+  it "replaces the block caption with the profile's assignment" do
+    html = Asciidoctor.convert(adoc, safe: :safe, extension_registry: KaleidlAsciidoctor.registry(profile))
+    expect(html).to include("Figure A.1. Annex figure")
+    expect(html).not_to include("Figure 2.")
+    expect(html).to include("Table 1. Parameters")
+  end
+
+  it "renders xrefs with the target's reference label" do
+    html = Asciidoctor.convert(adoc, safe: :safe, extension_registry: KaleidlAsciidoctor.registry(profile))
+    expect(html).to include('<a href="#scope">Clause 1</a>')
+    expect(html).to include('<a href="#tab_params">Table 1</a>')
+    expect(html).to include('<a href="#annex_a">Annex A</a>')
+  end
+
   it "runs as an Asciidoctor extension and renders the labels in the HTML" do
-    profile_path = profile
-    registry = Asciidoctor::Extensions.create do
-      treeprocessor KaleidlAsciidoctor::Numbering.new(profile_path)
-    end
-    html = Asciidoctor.convert(adoc, safe: :safe, extension_registry: registry)
+    html = Asciidoctor.convert(adoc, safe: :safe, extension_registry: KaleidlAsciidoctor.registry(profile))
     expect(html).to include("1 Scope</h2>")
     expect(html).to include("1.1 General</h3>")
     expect(html).to include("2 Requirements</h2>")

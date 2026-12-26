@@ -17,12 +17,13 @@
 #   `kaleidl-reference` attributes (the two label forms);
 # * section titles are prefixed with the assignment (`1 Scope`,
 #   `1.1 General`, `Annex A Extra`) — run Asciidoctor with `:sectnums:`
-#   off so its own section numbering stays out of the way.
-#
-# Block captions (`Table 1.`, `Example 1.`) are produced by
-# Asciidoctor's own per-context counters; replacing them needs a
-# converter-level override and is left to the integration that adopts
-# this prototype.
+#   off so its own section numbering stays out of the way;
+# * block captions (`Table 1.`, `Example 1.`) are replaced with the
+#   profile's assignment — Asciidoctor has no public caption setter, so
+#   the adapter adds one (`attr_writer :caption`);
+# * xrefs (`<<id>>`) render with the target's `reference` label through
+#   the companion postprocessor — use `KaleidlAsciidoctor.registry`
+#   to register both processors at once.
 #
 # Requires the `asciidoctor` gem (a development dependency here).
 
@@ -30,6 +31,11 @@ require "asciidoctor"
 require "kaleidl"
 
 module KaleidlAsciidoctor
+  # Asciidoctor computes a block's caption in the parser (its own
+  # per-context counter, `Table 1. `) and exposes no setter; the adapter
+  # replaces it with the profile's assignment after labelling.
+  Asciidoctor::AbstractBlock.attr_writer :caption
+
   # The Treeprocessor: build the kaleidl tree, label it, write the labels
   # back onto the Asciidoctor nodes. Run it on a document once — the
   # section titles are prefixed in place.
@@ -39,22 +45,29 @@ module KaleidlAsciidoctor
       @profile = Kaleidl.load_profile(profile_path)
     end
 
+    # element id -> the `reference` label, for the xref postprocessor.
+    attr_reader :reference_labels
+
     def process(document)
       @pairs = []
       @ids = {}
       @seq = 0
       tree = document_element(document)
       labels = Kaleidl::Engine.new(@profile).label(tree).labels_by_element_id
+      @reference_labels = {}
       @pairs.each do |node, id|
         label = labels[id]
         next unless label
 
         node.set_attr("kaleidl-assignment", label.value)
         node.set_attr("kaleidl-reference", label.reference)
-        next unless node.context == :section
-
-        title = node.title.to_s
-        node.title = title.empty? ? label.value : "#{label.value} #{title}"
+        @reference_labels[id] = label.reference
+        if node.context == :section
+          title = node.title.to_s
+          node.title = title.empty? ? label.value : "#{label.value} #{title}"
+        elsif node.caption
+          node.caption = "#{label.value}. "
+        end
       end
       document
     end
@@ -140,6 +153,36 @@ module KaleidlAsciidoctor
   def self.rows(document)
     document.find_by { |node| node.attr?("kaleidl-assignment") }.map do |node|
       [node.context, node.id, node.attr("kaleidl-assignment"), node.attr("kaleidl-reference")]
+    end
+  end
+
+  # A Postprocessor that rewrites the text of xref anchors (`<<id>>`)
+  # whose target was labelled to the target's `reference` label —
+  # `Clause 1`, `1.1`, `Annex A`. Targets outside the labels keep
+  # Asciidoctor's text. Reads the labels after the Treeprocessor ran.
+  class XrefLabels < Asciidoctor::Extensions::Postprocessor
+    def initialize(numbering)
+      super()
+      @numbering = numbering
+    end
+
+    def process(_document, output)
+      labels = @numbering.reference_labels || {}
+      output.gsub(%r{<a href="#([^"]+)">(.*?)</a>}m) do
+        match = Regexp.last_match
+        label = labels[match[1]]
+        %(<a href="##{match[1]}">#{label || match[2]}</a>)
+      end
+    end
+  end
+
+  # The full extension: the numbering Treeprocessor plus the xref
+  # Postprocessor sharing its labels.
+  def self.registry(profile_path)
+    numbering = Numbering.new(profile_path)
+    Asciidoctor::Extensions.create do
+      treeprocessor numbering
+      postprocessor XrefLabels.new(numbering)
     end
   end
 end

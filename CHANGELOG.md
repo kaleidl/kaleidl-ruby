@@ -21,9 +21,13 @@ All notable changes to the `kaleidl` gem are documented here.
   element vocabulary (sections → clauses/subclauses, an appendix →
   annex + annex clauses, an image block → figure, table, example, NOTE,
   ordered/unordered list items), labels it with a profile and writes
-  `kaleidl-assignment` / `kaleidl-reference` attributes onto the nodes
-  and the assignment onto the section titles. Dev-only: `asciidoctor`
-  (and `logger`, which it needs on Ruby 4.0+) join the Gemfile.
+  `kaleidl-assignment` / `kaleidl-reference` attributes onto the nodes,
+  the assignment onto the section titles, and the profile's assignment
+  into the block captions (replacing Asciidoctor's own counters); a
+  companion postprocessor (`KaleidlAsciidoctor::XrefLabels`, registered
+  together via `KaleidlAsciidoctor.registry`) renders `<<id>>` xrefs
+  with the target's reference label. Dev-only: `asciidoctor` (and
+  `logger`, which it needs on Ruby 4.0+) join the Gemfile.
 
 ### Changed
 
