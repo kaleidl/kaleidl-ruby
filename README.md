@@ -27,6 +27,16 @@ Prebuilt gems cover the major platforms (macOS, Linux, Windows, arm64 and
 x86_64) — no Rust toolchain needed. On an unsupported platform the source
 gem compiles the extension at install time.
 
+Ruby 3.2 through 4.1 are supported. The Ruby 4.1 binaries are built
+against 4.1.0-preview2, whose ABI version (8) Ruby 4.1.0 final keeps, so
+they load on the final release (the suite passes on a 4.1.0 runtime). On
+Windows, Ruby 4.1 made `rb_len_t` 64-bit — the same as 4.1.0 final —
+which magnus 0.9.4 cannot compile against (it casts lengths to 32-bit
+`c_long` there); the gem therefore builds against a vendored magnus
+carrying the length-type patch (`ext/kaleidl/vendor/magnus`), so the
+Windows Ruby 4.1 binary is built against 4.1.0-preview2 like every
+other platform (kaleidl/kaleidl-ruby#95).
+
 ## Usage
 
 ```ruby
@@ -101,6 +111,11 @@ back to the same instance data.
 
 `Kaleidl::Engine.new(profile)` takes the `Profile` directly.
 
+Loaded data is read-only: a `Profile` and its `Instance` records are
+frozen values (so they are Ractor-shareable — see below); `properties`
+Hashes are frozen too, and `to_h` hands back a fresh Hash whenever you
+need to edit a copy.
+
 A runnable quickstart lives in [`examples/quickstart.rb`](examples/quickstart.rb).
 
 ## Migrating from the pure-Ruby reference (0.1.22)
@@ -147,23 +162,87 @@ Failures raise the typed hierarchy under `Kaleidl::Error`:
 
 ## Ractors
 
-The extension registers itself Ractor-safe (`rb_ext_ractor_safe(true)`)
-before defining its methods and keeps no process-global mutable state, so
-the loaders, `Engine#label`, sequence evaluation and the typed model
-classes work inside non-main Ractors. Make a profile (or tree) shareable
-with `Ractor.make_shareable` to hand it to a Ractor:
+The gem's Ractor safety follows a Context split: global read-only content
+— the Rust core's built-in tables and the sealed grammar artifact compiled
+into the extension, and every value the API returns (profiles, labels,
+sequence specs) — is shared, while the operating state lives in a
+per-Ractor Context that is not shared unless you explicitly make it
+shareable and it is safe to share.
+
+### The Context
+
+`Kaleidl::Context` is the operating state of a run: the sequence registry —
+the core's built-in MN 112 declarations plus the sequence specs registered
+into the Context — and the engine builder that reads it. A Context is
+complete on its own and can be created and used inside any Ractor.
+`Kaleidl.context` keeps the calling Ractor's default Context, and the
+module-level API delegates to it; every operation accepts an explicit
+`context:` to use another one:
 
 ```ruby
-profile = Ractor.make_shareable(Kaleidl.load_lml(source))
+ctx = Kaleidl::Context.new
+ctx.register_sequence(
+  "MySequence",
+  { "type" => "NumericSequence", "properties" => { "format" => "roman_upper" } },
+)
+ctx.lookup_sequence("MySequence")  # => { "type" => ..., "properties" => ... }
+ctx.sequence_value("MySequence", 4)  # => "IV"
+Kaleidl.sequence_value("MySequence", 4)  # raises Kaleidl::ResolutionError:
+                                         #   not in the default context
+Kaleidl.sequence_value("MySequence", 4, nil, context: ctx)  # => "IV"
+Kaleidl.load_lml(source, context: ctx)  # => Kaleidl::Profile
+```
+
+A Context's registry is independent of every other Context's, and its
+registered specs are frozen copies the Context owns. Nothing registered in
+one Ractor's default Context is visible in another; a Context crosses a
+Ractor boundary only when you make it shareable
+(`Ractor.make_shareable(ctx)` freezes it read-only).
+
+The default Context is one object for the whole Ractor: the store is
+Ractor-local (`Ractor.current[]`), so the Ractor's threads and fibers —
+every `Enumerator` step included — see the same `Kaleidl.context`. A
+Context is not synchronized, so register its sequences before spawning
+threads, or hand a thread its own `Kaleidl::Context` through `context:`.
+
+### What is shared
+
+The extension registers itself Ractor-safe (`rb_ext_ractor_safe(true)`)
+before defining its methods and holds no process-global mutable state: the
+loaders, `Engine#label`, sequence evaluation and the typed model classes
+are pure functions of their arguments and work inside non-main Ractors. The
+autoload tree is resolved in the main Ractor at load (`Kaleidl.warm!`), so
+a fresh Ractor runs the public API with no setup or publish step.
+
+Every value the API returns is frozen, Ractor-shareable read-only content:
+a loaded `Profile` with its `Instance` records, a run's labels (the
+`Label` records and the `labels_by_element_id` Hash), the sequence specs
+from `lookup_sequence`, and the `sequence_value` / `to_lml` / `version`
+strings. Load a profile once and hand the same object to every worker —
+no copy, no `make_shareable` step. A `ContentElement` tree (or a Hash
+tree) is a mutable builder: make it shareable before handing it to a
+Ractor.
+
+```ruby
+profile = Kaleidl.load_lml(source)
 tree = Ractor.make_shareable(
   { "id" => "doc", "type" => "document", "context" => "DocumentContext",
     "children" => [{ "id" => "c1", "type" => "clause", "context" => "ClauseContext" }] },
 )
 ractor = Ractor.new(profile, tree) do |p, t|
-  Kaleidl::Engine.new(p).label(t).labels_by_element_id.size
+  Kaleidl::Engine.new(p).label(t).labels_by_element_id
 end
-ractor.respond_to?(:value) ? ractor.value : ractor.take  # => 1 (`value` on Ruby 4.0+, `take` before)
+labels = ractor.respond_to?(:value) ? ractor.value : ractor.take
+labels["c1"].value  # => "1" (`value` on Ruby 4.0+, `take` before)
 ```
+
+### Dependencies
+
+The gem declares one dependency, `rb_sys` (`~> 0.9.130`), which drives the
+extension build through `extconf.rb` (install time); no library code loads
+it at runtime. The compiled extension (magnus/rb-sys over the kaleidl-rs
+core) is stateless and shared read-only; the rest is the Ruby standard
+library. Nothing else runs inside a worker Ractor.
 
 ## Links
 

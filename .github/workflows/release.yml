@@ -18,6 +18,11 @@ name: release
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build every gem but skip the rubygems push"
+        type: boolean
+        default: false
 
 # ONE release at a time — fixed group so duplicate dispatches serialize
 # (a duplicate QUEUES behind an in-flight publish instead of racing it
@@ -30,11 +35,9 @@ permissions:
   id-token: write
 
 jobs:
-  ci-data:
-    name: Fetch CI data
+  preflight:
+    name: Preflight
     runs-on: ubuntu-latest
-    outputs:
-      result: ${{ steps.fetch.outputs.result }}
     steps:
       - uses: actions/checkout@v7
 
@@ -46,22 +49,31 @@ jobs:
       - name: Assert the ext lock is consistent with the manifests
         run: cargo metadata --locked --format-version 1 > /dev/null
 
-      - id: fetch
-        uses: oxidize-rb/actions/fetch-ci-data@v1
-        with:
-          supported-ruby-platforms: |
-            exclude: [x64-mingw32]
-          stable-ruby-versions: |
-            only: [3.2, 3.3, 3.4, 4.0, 4.1]
-
   build:
     name: Cross-build gems
-    needs: ci-data
+    needs: preflight
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        ruby-platform: ${{ fromJSON(needs.ci-data.outputs.result).supported-ruby-platforms }}
+        # The oxidize-rb/rb-sys platform matrix, with the glibc Linux
+        # builds named -gnu: a bare x86_64-linux (aarch64-linux,
+        # arm-linux) gem also matches musl hosts, so a missing musl gem
+        # would resolve to the glibc binary there; -linux-gnu does not
+        # match a musl local platform, and a musl host falls back to its
+        # -linux-musl gem (or the ruby source gem). The x64-mingw32 leg
+        # is left out.
+        ruby-platform:
+          - aarch64-linux-gnu
+          - aarch64-linux-musl
+          - aarch64-mingw-ucrt
+          - arm-linux-gnu
+          - arm-linux-musl
+          - arm64-darwin
+          - x64-mingw-ucrt
+          - x86_64-darwin
+          - x86_64-linux-gnu
+          - x86_64-linux-musl
     steps:
       - uses: actions/checkout@v7
 
@@ -69,20 +81,66 @@ jobs:
         with:
           ruby-version: "3.4"
 
-      # Ruby 4.1 platform gems: rb_sys 0.9.130 pins rake-compiler-dock 1.12.0,
-      # whose cross-rubies map has no Ruby 4.1. The rb-sys-dock images built
-      # against rake-compiler-dock 1.13 carry Ruby 4.1.0; pass their ruby set
-      # via RUBY_CC_VERSION, which rb-sys-dock reads directly when
-      # --ruby-versions is omitted (the --ruby-versions resolver would read
-      # the pinned 1.12.0 map and reject 4.1), and select the image with tag.
-      # Drop this when a stable rb_sys ships a 4.1-capable dock.
+      # Ruby 4.1's ABI version changed between 4.1.0-preview1 (the rb-sys
+      # rbsys/*:docker-rake-compiler-dock-1.13 images) and 4.1.0-preview2,
+      # and Ruby refuses a binary built against the other ABI
+      # ("incompatible ABI version of binary"). Ruby 4.1.0 final keeps
+      # 4.1.0-preview2's ABI version (8) and its 64-bit rb_len_t on
+      # Windows, so a 4.1.0-preview2-built binary is built for the final
+      # release on every platform — Windows included, since the gem builds
+      # against a vendored magnus carrying the rb_len_t patch
+      # (kaleidl/kaleidl-ruby#95). Rebuild the rb-sys dock image on the
+      # rake-compiler-dock 1.13.0.rc2 ghcr base, which carries the
+      # 4.1.0-preview2 cross rubies: the rb-sys docker/ Dockerfiles from
+      # the docker-rake-compiler-dock-1.13 branch with the base tag moved
+      # from rc1 to rc2.
+      - name: Build the Ruby 4.1 dock image
+        env:
+          PLATFORM: ${{ matrix.ruby-platform }}
+        run: |
+          set -euo pipefail
+          rb_sys_sha=89f7dd964034567155c3dbf9a296402058659a1e
+          base="https://raw.githubusercontent.com/oxidize-rb/rb-sys/${rb_sys_sha}/docker"
+          suffix="${PLATFORM%-gnu}"
+          docker_dir="$RUNNER_TEMP/rb-sys-docker"
+          mkdir -p "$docker_dir/setup"
+          # raw.githubusercontent.com answers with transient 503s (release
+          # legs were lost to them, once for longer than a 25 s window):
+          # retry for up to three minutes before giving up.
+          curl_opts=(-fsSL --retry 10 --retry-delay 10 --retry-max-time 180 --retry-all-errors)
+          curl "${curl_opts[@]}" "$base/Dockerfile.${suffix}" -o "$docker_dir/Dockerfile"
+          for f in cmake.sh delete-unused-files.sh lib.sh osxcross-shebang.sh \
+                   rb-sys-dock.sh rubybashrc.sh rubygems.sh rustup.sh; do
+            curl "${curl_opts[@]}" "$base/setup/$f" -o "$docker_dir/setup/$f"
+          done
+          # The repo stores the setup scripts executable; curl does not.
+          chmod +x "$docker_dir"/setup/*.sh
+          sed -i 's/1\.13\.0\.rc1/1.13.0.rc2/' "$docker_dir/Dockerfile"
+          # The darwin images' osxcross wrappers (aarch64-apple-darwin-cc
+          # ...) are shebang-less scripts; the rb-sys Dockerfile runs
+          # osxcross-shebang.sh to add the missing #!/bin/sh, but that
+          # script calls `file`, which the images do not install. Without
+          # the shebang rb-sys's stable-API compiled.c fails to compile
+          # on darwin (the 4.1 extension imports impl_rstring_len & co.
+          # undefined). Install `file` so the rewrite runs.
+          sed -i 's/install_packages /install_packages file /' "$docker_dir/Dockerfile"
+          docker build -t "kaleidl-dock/$PLATFORM" -f "$docker_dir/Dockerfile" "$docker_dir"
+          echo "RCD_IMAGE=kaleidl-dock/$PLATFORM" >> "$GITHUB_ENV"
+
+      # The cross-gem build runs inside that image (rb-sys-dock honours
+      # RCD_IMAGE over its default rbsys/<platform> tag). RUBY_CC_VERSION
+      # is passed directly because the --ruby-versions resolver would
+      # read the rb_sys 0.9.130 pinned rake-compiler-dock 1.12.0 map,
+      # which has no Ruby 4.1.
       - uses: oxidize-rb/actions/cross-gem@v1
         env:
           RUBY_CC_VERSION: "4.1.0:4.0.7:3.4.11:3.3.12:3.2.11"
         id: cross-gem
         with:
           platform: ${{ matrix.ruby-platform }}
-          tag: "docker-rake-compiler-dock-1.13"
+          # rb-sys-dock requires --tag (RCD_IMAGE_VERSION) to be set even
+          # when RCD_IMAGE selects the image; the value only names it.
+          tag: "kaleidl-preview2"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -118,9 +176,11 @@ jobs:
         run: ls -la pkg/
 
       - name: Configure RubyGems credentials (Trusted Publishing)
+        if: ${{ !inputs.dry_run }}
         uses: rubygems/configure-rubygems-credentials@v2.1.0
 
       - name: Push the gems to rubygems.org
+        if: ${{ !inputs.dry_run }}
         working-directory: pkg/
         run: |
           set -euo pipefail

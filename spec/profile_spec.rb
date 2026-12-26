@@ -54,6 +54,41 @@ RSpec.describe Kaleidl::Profile do
     expect(described_class.new(profile.instances)).to eq(profile)
   end
 
+  it "is a frozen, Ractor-shareable value from every loader" do
+    skip "Ractor is not available on this Ruby" unless defined?(Ractor)
+    loaded = [Kaleidl.load_profile(iso_lml), Kaleidl.load_profile(iso_yaml),
+              Kaleidl.load_lml(File.read(iso_lml)),
+              Kaleidl.load_yaml(File.read(iso_yaml))]
+
+    loaded.each do |candidate|
+      expect(candidate).to be_frozen
+      expect(candidate.instances).to be_frozen
+      expect(candidate.to_lml).to be_frozen
+      expect(candidate.instances).to all(satisfy { |instance| Ractor.shareable?(instance) })
+      expect(Ractor.shareable?(candidate)).to be(true)
+      expect { candidate.instances << candidate.style }.to raise_error(FrozenError)
+      expect { candidate.style.properties["id"] = "changed" }.to raise_error(FrozenError)
+    end
+  end
+
+  it "copies and freezes the caller's data without touching the input" do
+    properties = { "format" => "decimal" }
+    instance = Kaleidl::Instance.new(name: "X", type: "NumericSequence",
+                                     properties: properties)
+    properties["format"] = "roman_upper"
+    instances = [instance]
+    candidate = described_class.new(instances)
+
+    expect(instance.properties).to eq("format" => "decimal")
+    expect(instance.properties).to be_frozen
+    expect(instance).to be_frozen
+    expect(instance.name).to be_frozen
+    expect(properties).not_to be_frozen
+    expect(candidate.instances).to be_frozen
+    expect(instances).not_to be_frozen
+    expect(candidate.instances.first).to equal(instance)
+  end
+
   it "returns typed objects directly from the native tier" do
     native_profile = Kaleidl::Native.load_profile(iso_lml)
     expect(native_profile).to be_a(described_class)

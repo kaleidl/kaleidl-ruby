@@ -4,6 +4,120 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows Ruby 4.1: the mingw-ucrt Ruby 4.1 extension is now built
+  against the 4.1.0-preview2 cross ruby — the 64-bit `rb_len_t` Windows
+  ABI that Ruby 4.1.0 final keeps — like every other platform, replacing
+  the 4.1.0-preview1 build that 0.1.29–0.1.32 shipped (Windows has no
+  ABI version check at load). magnus 0.9.4 casts lengths `as c_long`,
+  32-bit on Windows, so the gem builds against a vendored magnus 0.9.4
+  carrying the length-type patch (`ext/kaleidl/vendor/magnus`, a
+  `[patch.crates-io]` entry in the workspace manifest) until an upstream
+  magnus release does (kaleidl/kaleidl-ruby#95). The release workflow's
+  mingw-ucrt legs use the same dock image as the other platforms.
+- Release workflow: the rb-sys dock downloads retry for up to three
+  minutes (`--retry 10 --retry-delay 10 --retry-max-time 180`); a
+  0.1.32 cross-build leg met a raw.githubusercontent.com 503 outage
+  longer than the previous 25-second window.
+
+## [0.1.32] - 2026-12-25
+
+### Changed
+
+- README: Ruby 4.1.0 final status — the 4.1 platform gems (ABI version
+  8, built against 4.1.0-preview2, which the final keeps) load on the
+  final release and the suite passes on a 4.1.0 runtime; the Windows
+  Ruby 4.1 binary stays the 4.1.0-preview1 build because magnus 0.9.4
+  cannot compile against the final's 64-bit `rb_len_t`
+  (kaleidl/kaleidl-ruby#95). Release workflow comments updated to match.
+
+### Fixed
+
+- Release workflow: the rb-sys dock Dockerfile and setup-script
+  downloads retry on transient `raw.githubusercontent.com` failures
+  (`--retry 5 --retry-all-errors`); two 0.1.31 cross-build legs were
+  lost to raw 503s before a rerun succeeded.
+
+## [0.1.31] - 2026-12-25
+
+### Changed
+
+- Every value the API returns is a frozen, Ractor-shareable value: a
+  loaded `Profile` and its `Instance` records (`properties` a
+  deep-frozen copy with String keys), the labels of a run (`Label`
+  records and the `labels_by_element_id` Hash), the `lookup_sequence`
+  specs (builtin and registered alike), and the `sequence_value` /
+  `to_lml` / `version` strings. A profile loaded once is handed to
+  worker Ractors as-is — no `Ractor.make_shareable` step, no copy
+  (kaleidl/kaleidl-ruby#87, kaleidl/kaleidl-ruby#88,
+  kaleidl/kaleidl-ruby#89).
+- Ractor conformance spec covers the full worker surface — `to_lml`,
+  the profile lookups, the typed errors, a shareable `ContentElement`
+  tree, an engine built through a shareable Context, nested and
+  parallel Ractors — and asserts the shareability of every result
+  (kaleidl/kaleidl-ruby#90).
+
+### Fixed
+
+- The default Context is per Ractor, not per thread or fiber: the
+  per-Ractor store moved from `Thread.current[]` (fiber-local — every
+  `Fiber` and `Thread` of a Ractor got its own `Kaleidl.context`, so a
+  sequence registered in one was invisible in another) to
+  `Ractor.current[]`, which one Ractor's threads and fibers share
+  (kaleidl/kaleidl-ruby#86).
+
+## [0.1.30] - 2026-12-24
+
+### Added
+
+- `Kaleidl::Context` — the operating state of a run: the sequence
+  registry (the core's built-in MN 112 declarations plus the specs
+  registered into the Context) and the engine builder that reads it.
+  `Kaleidl.context` keeps the calling Ractor's default Context; the
+  module-level API delegates to it and every operation accepts an
+  explicit `context:` (`load_profile` / `load_yaml` / `load_lml` /
+  `sequence_value` / `lookup_sequence` / `version`, and
+  `Engine.new(..., context:)`). A Context is complete on its own and
+  can be created and used inside any Ractor: `register_sequence`,
+  `lookup_sequence`, `registered_sequence_names`, `sequence_value`,
+  `load_profile` / `load_yaml` / `load_lml`, `profile_to_lml`,
+  `engine`, `version`, `clear`. Registered specs are frozen copies the
+  Context owns; contexts are independent, and a Context crosses a
+  Ractor boundary only when made shareable (read-only).
+- `Kaleidl.warm!` resolves the autoload tree in the main Ractor at
+  load (`require "kaleidl"` runs it), so a fresh Ractor runs the public
+  API with no setup or publish step.
+- Ractor conformance spec (`spec/ractor_conformance_spec.rb`) and the
+  Context spec (`spec/context_spec.rb`): the public API inside a fresh
+  `Ractor.new`, main-Ractor context state asserted not to leak into
+  workers (and back), a shareable Context across the boundary, and the
+  constants asserted shareable read-only content.
+
+## [0.1.29] - 2026-12-24
+
+### Fixed
+
+- Release workflow: the Ruby 4.1 prebuilt extension was built against
+  4.1.0-preview1 (the rb-sys dock image's cross ruby), which Ruby
+  4.1.0-preview2 rejects with `incompatible ABI version of binary`. The
+  cross-build now rebuilds the rb-sys dock image on the rake-compiler-dock
+  1.13.0.rc2 base — which carries the 4.1.0-preview2 cross rubies — so the
+  `lib/kaleidl/4.1/` binary loads on the current Ruby 4.1. The Windows
+  UCRT gems keep the 4.1 build from the preview1 image (4.1.0-preview2
+  made `rb_len_t` 64-bit there, which magnus 0.9.4 cannot compile
+  against; Windows has no ABI version check at load).
+- Release workflow: the darwin dock images now install the `file`
+  package so the rb-sys `osxcross-shebang.sh` can add the missing
+  `#!/bin/sh` line to the osxcross wrapper scripts. Without it the
+  4.1 darwin extension failed to compile rb-sys's stable-API shim and
+  imported `impl_rstring_len` / `impl_rstring_ptr` / `impl_rarray_len`
+  undefined (a "missing symbol called" crash at the first call).
+- Release workflow: a `dry_run` dispatch input builds every gem without
+  pushing to rubygems.org.
+
+## [0.1.28] - 2026-12-24
+
 ### Added
 
 - `Kaleidl::Profile#to_lml` (with `Kaleidl::Native.profile_to_lml`): the
@@ -16,6 +130,8 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ### Changed
 
+- Dependency floors raised: the build toolchain pins `magnus` 0.9.4 and
+  `rb-sys` 0.9.130 (the gemspec's `rb_sys` floor `~> 0.9.130`).
 - Core failures now raise the typed error hierarchy under
   `Kaleidl::Error` — `Kaleidl::ParseError`, `Kaleidl::ResolutionError`
   and `Kaleidl::SequenceExhaustedError` — mapped from the core's `Error`
@@ -25,6 +141,13 @@ All notable changes to the `kaleidl` gem are documented here.
   rb-sys-dock `docker-rake-compiler-dock-1.13` image (carrying the Ruby
   4.1.0 `RUBY_CC_VERSION` set); the cross-gem release list carries 4.1
   again.
+- Release workflow: the Linux glibc platform gems are published as
+  `x86_64-linux-gnu`, `aarch64-linux-gnu` and `arm-linux-gnu`
+  (rake-compiler-dock's naming), alongside the unchanged `-linux-musl`
+  gems. A bare `-linux` tag also matches musl hosts, so a musl install
+  without its own gem would resolve to the glibc binary; `-linux-gnu`
+  does not match musl, which falls back to its `-linux-musl` gem (or
+  the source gem).
 - CI: a macOS leg joins the rspec matrix, ubuntu carries Ruby
   3.2–4.1 (macos and windows keep the build-proof legs on 3.4/4.0), and a
   source-gem install smoke loads the extension on Ruby 4.1. Least-privilege
