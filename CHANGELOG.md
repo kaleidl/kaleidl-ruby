@@ -2,6 +2,21 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- Ruby 4.1 binaries are now built against Ruby 4.1.0 final on every
+  platform (0.1.29–0.1.33 built them against 4.1.0-preview2, whose ABI
+  version 8 the final keeps loadable). The release workflow builds the
+  4.1.0 cross ruby into its dock images with rake-compiler-dock's own
+  recipe for 4.1.0 final (rake-compiler-dock#224: the patched tarball
+  as the cross source, `rake-compiler cross-ruby` with the platform
+  flags, the per-platform post-processing;
+  `.github/dock/Dockerfile.ruby-4.1.0`), because the stable
+  rake-compiler-dock image carrying it is not released yet
+  (rake-compiler-dock#222). The stage drops with that image.
+
 ## [0.1.33] - 2026-12-26
 
 ### Fixed
