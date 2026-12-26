@@ -15,6 +15,15 @@ All notable changes to the `kaleidl` gem are documented here.
   (exit 1 on the first failure); `kaleidl version` prints the gem and
   engine versions. A profile parses as YAML when its path ends in
   `.yaml`/`.yml`, otherwise as LML.
+- Asciidoctor numbering prototype (kaleidl/kaleidl-ruby#108):
+  `examples/asciidoctor_numbering.rb` — an Asciidoctor Treeprocessor
+  (`KaleidlAsciidoctor::Numbering`) that maps a document to the MN 112
+  element vocabulary (sections → clauses/subclauses, an appendix →
+  annex + annex clauses, an image block → figure, table, example, NOTE,
+  ordered/unordered list items), labels it with a profile and writes
+  `kaleidl-assignment` / `kaleidl-reference` attributes onto the nodes
+  and the assignment onto the section titles. Dev-only: `asciidoctor`
+  (and `logger`, which it needs on Ruby 4.0+) join the Gemfile.
 
 ### Changed
 
