@@ -494,6 +494,28 @@ fn label_scan_args(ruby: &Ruby, args: &[Value]) -> Result<RHash, Error> {
     label(ruby, profile, tree, labels)
 }
 
+/// The profile lint (kaleidl/kaleidl-rs#101): `kaleidl::lint`'s findings
+/// as an Array of Hashes — `code`, `severity` ("error" / "warning"),
+/// `instance` (nil when the finding names none) and `message`, most
+/// severe first.
+pub fn lint(ruby: &Ruby, profile_value: Value) -> Result<Value, Error> {
+    let profile = profile_from_value(ruby, profile_value)?;
+    let findings = kaleidl::lint(&profile);
+    let out = ruby.ary_new();
+    for finding in findings {
+        let hash = ruby.hash_new();
+        hash.aset("code", finding.code)?;
+        hash.aset("severity", finding.severity)?;
+        match finding.instance {
+            Some(name) => hash.aset("instance", name)?,
+            None => hash.aset("instance", ruby.qnil())?,
+        }
+        hash.aset("message", finding.message)?;
+        out.push(hash)?;
+    }
+    Ok(out.as_value())
+}
+
 pub fn sequence_value(
     ruby: &Ruby,
     sequence: Value,
@@ -572,6 +594,7 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     native.define_module_function("sequence_value", function!(sequence_value, 3))?;
     native.define_module_function("lookup_sequence", function!(lookup_sequence, 1))?;
     native.define_module_function("version", function!(version, 0))?;
+    native.define_module_function("lint", function!(lint, 1))?;
 
     let engine = native.define_module("Engine")?;
     engine.define_module_function("label", function!(label_scan_args, -1))?;

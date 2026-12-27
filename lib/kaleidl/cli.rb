@@ -30,6 +30,13 @@ module Kaleidl
             print the canonical LML realization of a profile
         validate PROFILE...
             load each profile; the first failure exits 1
+        lint [--format text|json] PROFILE...
+            the profile lint: instances no path from the style reaches,
+            contexts no labeller labels in, labellers without a template,
+            duplicate labeller ids, sequences shadowing a built-in; one
+            finding per line (path, severity, code, instance, message)
+            with --format text, a {path: [findings]} JSON object with
+            --format json; exits 1 on any "error" finding
         version
             the gem version and the engine (core) version
 
@@ -60,6 +67,7 @@ module Kaleidl
       when "compile" then compile(rest)
       when "to-lml" then to_lml(rest)
       when "validate" then validate(rest)
+      when "lint" then lint(rest)
       when "version", "--version", "-v" then version
       when "help", "--help", "-h" then $stdout.puts(USAGE) || 0
       when nil then raise Failure.new("no command given (see `kaleidl help`)", 2)
@@ -321,6 +329,33 @@ module Kaleidl
         status = 1
       end
       status
+    end
+
+    # `kaleidl lint`: the profile lint — every finding per profile; exit
+    # 1 when any finding is an error.
+    def lint(argv)
+      format = "text"
+      OptionParser.new do |opts|
+        opts.banner = "usage: kaleidl lint [--format text|json] PROFILE..."
+        opts.on("--format FORMAT", %w[text json], "text (default) or json") { |v| format = v }
+      end.parse!(argv)
+      raise Failure.new("usage: kaleidl lint [--format text|json] PROFILE...", 2) if argv.empty?
+
+      findings = argv.to_h { |path| [path, Kaleidl.lint(Kaleidl.load_profile(path))] }
+      if format == "json"
+        $stdout.puts JSON.generate(findings)
+      else
+        findings.each do |path, list|
+          if list.empty?
+            $stdout.puts "#{path}\tok\t0 findings"
+          else
+            list.each do |finding|
+              $stdout.puts "#{path}\t#{finding['severity']}\t#{finding['code']}\t#{finding['instance']}\t#{finding['message']}"
+            end
+          end
+        end
+      end
+      findings.values.flatten.any? { |finding| finding["severity"] == "error" } ? 1 : 0
     end
 
     def version

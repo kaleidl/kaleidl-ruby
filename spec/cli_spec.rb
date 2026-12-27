@@ -292,6 +292,85 @@ RSpec.describe Kaleidl::CLI do
     end
   end
 
+  describe "lint" do
+    let(:smelly) do
+      file_with(<<~YAML, ".yaml")
+        schema: mn112/1
+        instances:
+        - name: Style
+          type: LabelStyle
+          properties:
+            name: "Lint style"
+            contexts: [ref: DocContext]
+            labellers: ["id:clause_labeller"]
+        - name: DocContext
+          type: LabelContext
+          properties: { name: doc }
+        - name: EmptyContext
+          type: LabelContext
+          properties: { name: empty }
+        - name: clause_labeller
+          type: Labeller
+          properties:
+            id: clause_labeller
+            context: {ref: DocContext}
+            type: clause
+            sequence: {ref: DecimalNumericSequence}
+            template: [ref: ClauseTemplate]
+        - name: other_labeller
+          type: Labeller
+          properties:
+            id: clause_labeller
+            context: {ref: DocContext}
+            type: subclause
+            sequence: {ref: DecimalNumericSequence}
+            template: [ref: ClauseTemplate]
+        - name: dead_labeller
+          type: Labeller
+          properties: { id: dead, context: {ref: DocContext}, type: figure }
+        - name: ClauseTemplate
+          type: LabelTemplate
+          properties: { pattern: "%n" }
+        - name: DecimalNumericSequence
+          type: NumericSequence
+          properties: { format: decimal }
+      YAML
+    end
+
+    it "reports a clean profile and exits 0" do
+      status, output, = run_cli("lint", profile)
+      expect(status).to eq(0)
+      expect(output).to eq("#{profile}\tok\t0 findings\n")
+    end
+
+    it "prints one finding per line and exits 0 when only warnings are found" do
+      status, output, = run_cli("lint", File.join(VECTORS, "profiles", "vocab-label-style.yaml"))
+      expect(status).to eq(0)
+      expect(output).to include("\twarning\tcontext_without_labeller\tAnnexClauseContext\t")
+    end
+
+    it "reports every check in JSON and exits 1 on an error finding" do
+      status, output, = run_cli("lint", smelly, "--format", "json")
+      expect(status).to eq(1)
+      findings = JSON.parse(output)[smelly]
+      expect(findings.first["severity"]).to eq("error")
+      expect(findings.select { |f| f["instance"] == "dead_labeller" }.map { |f| f["code"] })
+        .to eq(%w[labeller_without_template unreachable_instance])
+      expect(findings.select { |f| f["instance"] == "EmptyContext" }.map { |f| f["code"] })
+        .to eq(%w[context_without_labeller unreachable_instance])
+      expect(findings.select { |f| f["instance"] == "other_labeller" }.map { |f| f["code"] })
+        .to eq(%w[duplicate_labeller_id unreachable_instance])
+      expect(findings.select { |f| f["instance"] == "DecimalNumericSequence" }.map { |f| f["code"] })
+        .to eq(["sequence_shadows_builtin"])
+    end
+
+    it "is a usage error without a profile" do
+      status, _, err = run_cli("lint")
+      expect(status).to eq(2)
+      expect(err).to include("usage: kaleidl lint")
+    end
+  end
+
   describe "version" do
     it "prints the gem version and the engine version" do
       status, output, = run_cli("version")

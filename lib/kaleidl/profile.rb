@@ -81,6 +81,11 @@ module Kaleidl
     # {Kaleidl.load_lml}): `instance Name < Type { ... }` headers,
     # `ref:(Name)` references, quoted strings and prose definitions —
     # the same writer the pure-Ruby reference exposes as
+    # The lint findings of this profile ({Kaleidl.lint}).
+    def lint
+      Kaleidl.lint(self)
+    end
+
     # {Kaleidl::Profile#to_lml}. A frozen String.
     def to_lml
       Native.profile_to_lml(self).freeze
