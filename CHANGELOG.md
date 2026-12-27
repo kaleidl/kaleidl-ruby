@@ -2,6 +2,22 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- The pinned core moves to 8ce5079 (kaleidl/kaleidl-testsuite#90): the
+  relabel core (`Engine::relabel` / `Engine::checkpoint`,
+  kaleidl/kaleidl-rs#91 — the `Engine#relabel` binding is its own PR),
+  the non-exhaustive `Error` (kaleidl/kaleidl-rs#98; a failure kind added
+  upstream now maps to the gem's base `Kaleidl::Error` instead of failing
+  to compile) and the hardened `positional()` (kaleidl/kaleidl-rs#99).
+  Same labels: the vector parity and golden suites pass unchanged.
+- The release workflow refuses a version RubyGems already has
+  (kaleidl/kaleidl-testsuite#94): the preflight job runs the testsuite's
+  `check_version_available.sh` against the gem's version before any
+  cross-build starts.
+
 ## [0.1.35] - 2026-12-27
 
 ### Fixed
