@@ -56,7 +56,14 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+      # The same pinned toolchain the release cross-gems use
+      # (RUST_TOOLCHAIN in release.yml): Rust 1.101 switched windows-gnu
+      # to the native static-TLS thread_local!, on which an extension
+      # loaded after the host's threads exist aborts them
+      # (kaleidl/kaleidl#107).
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.100.0"
       # Hosted RubyInstaller rubies are mingw-ucrt builds; rb-sys refuses
       # to generate msvc bindings against mingw headers, so the windows
       # leg pins the matching GNU target for the compile (the release
@@ -107,6 +114,40 @@ jobs:
         run: bundle exec rspec
         env:
           RHOELLA_CLDR_DATA: ${{ github.workspace }}/rhoella-cldr/data
+      # An extension must be safe to load after the host's threads exist
+      # (kaleidl/kaleidl#107): Windows initialises a DLL's static TLS
+      # only for the loading thread and for threads created afterwards, so
+      # a binary built with the native-TLS thread_local! implementation
+      # (Rust 1.101+) aborts a pre-existing thread on its first
+      # thread-local read inside the engine. The suite above loads the
+      # extension on the main thread before any thread exists, which is
+      # why it never sees this; the leg below is the load order metanorma
+      # produces — a worker thread created first, the extension loaded
+      # next, the engine called from the older thread. It must answer.
+      - name: Load the extension after a thread exists, then label from that thread
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          bundle exec ruby -Ilib -e '
+            started = Queue.new
+            release = Queue.new
+            older = Thread.new do
+              started << true
+              release.pop
+              profile = Kaleidl.load_lml(File.read(File.join("vectors", "profiles", "iso_iec_label_style.lml")))
+              labels = Kaleidl::Engine.new(profile).label(
+                { "id" => "doc", "type" => "document", "context" => "DocumentContext",
+                  "children" => [{ "id" => "c1", "type" => "clause", "context" => "ClauseContext" }] },
+              ).labels_by_element_id
+              value = labels["c1"].value
+              raise "unexpected label" unless value == "1"
+              puts "labeled #{value} from the thread that predates the extension"
+            end
+            started.pop
+            require "kaleidl"
+            release << true
+            older.join
+          '
 
   # The gem-install smoke: build the SOURCE gem and install it under
   # Ruby 4.1 (compile on install), then load the extension through the
@@ -120,6 +161,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.100.0"
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.1"
