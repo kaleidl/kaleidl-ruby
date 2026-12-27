@@ -33,6 +33,11 @@ module Kaleidl
   # The `kaleidl` command line (exe/kaleidl).
   autoload :CLI, "kaleidl/cli"
 
+  # The schema tag of the compiled-profile form (kaleidl/kaleidl-rs#86):
+  # what {Kaleidl.profile_to_compiled} writes and
+  # {Kaleidl.load_profile_compiled} accepts.
+  COMPILED_PROFILE_SCHEMA = "kaleidl-profile-compiled/1"
+
   # The compiled magnus extension (Kaleidl::Native). All behavior lives
   # in the kaleidl-rs core it pins; this module converts Ruby ⇄ the
   # core's data model.
@@ -83,6 +88,24 @@ module Kaleidl
     # Parses an LML profile source string → {Kaleidl::Profile}.
     def load_lml(source, context: nil)
       (context || self.context).load_lml(source)
+    end
+
+    # Compiles +profile+ into the cache form: a compact JSON envelope the
+    # core reads without the grammar — the LML parse is the slowest phase
+    # of a cold run (the core's `bench` bin measures a compiled load
+    # about 100× faster). A frozen String carrying the core's bytes, so
+    # the same file loads in every runtime.
+    def profile_to_compiled(profile)
+      Native.profile_to_compiled(profile).freeze
+    end
+
+    # Loads a compiled profile (the inverse of {profile_to_compiled}) →
+    # {Kaleidl::Profile}. Refuses a foreign schema tag and anything the
+    # loaders refuse — a duplicate instance name, an unresolved `{ref:}`
+    # — so a stale or hand-edited cache never labels differently from
+    # its source.
+    def load_profile_compiled(source)
+      Native.load_profile_compiled(source)
     end
 
     # Evaluates a sequence model at a 1-based +position+; +sequence+ is

@@ -11,11 +11,14 @@ module Kaleidl
       usage: kaleidl <command> [options] [args]
 
       commands:
-        label PROFILE DOCUMENT [--catalog FILE] [--format json|text|manifest]
+        label [--catalog FILE] [--format json|text|manifest] [--compiled] PROFILE DOCUMENT
             label the document tree with the profile; prints the labels
             keyed by element id (assignment and reference); manifest adds
             each label's provenance: hierarchical path, sequence_value,
-            position and labeller_id
+            position and labeller_id; --compiled reads a compiled profile
+        compile PROFILE [OUT]
+            compile the profile to the cache form (JSON) — loads without
+            the grammar; printed to stdout, or written to OUT
         to-lml PROFILE
             print the canonical LML realization of a profile
         validate PROFILE...
@@ -46,6 +49,7 @@ module Kaleidl
       command, *rest = argv
       case command
       when "label" then label(rest)
+      when "compile" then compile(rest)
       when "to-lml" then to_lml(rest)
       when "validate" then validate(rest)
       when "version", "--version", "-v" then version
@@ -64,17 +68,19 @@ module Kaleidl
     def label(argv)
       catalog_path = nil
       format = "json"
+      compiled = false
       OptionParser.new do |opts|
-        opts.banner = "usage: kaleidl label [--catalog FILE] [--format json|text|manifest] PROFILE DOCUMENT"
+        opts.banner = "usage: kaleidl label [--catalog FILE] [--format json|text|manifest] [--compiled] PROFILE DOCUMENT"
         opts.on("--catalog FILE", "host label catalog: JSON message id -> Fluent pattern") { |v| catalog_path = v }
         opts.on("--format FORMAT", %w[json text manifest], "json (default), text or manifest") { |v| format = v }
+        opts.on("--compiled", "PROFILE is a compiled profile (kaleidl compile), not LML or YAML") { compiled = true }
       end.parse!(argv)
       profile_path, document_path = argv
       unless profile_path && document_path
-        raise Failure.new("usage: kaleidl label [--catalog FILE] [--format json|text|manifest] PROFILE DOCUMENT", 2)
+        raise Failure.new("usage: kaleidl label [--catalog FILE] [--format json|text|manifest] [--compiled] PROFILE DOCUMENT", 2)
       end
 
-      profile = Kaleidl.load_profile(profile_path)
+      profile = load_profile_arg(profile_path, compiled: compiled)
       document = JSON.parse(File.read(document_path))
       root = document.is_a?(Hash) && document.key?("root") ? document["root"] : document
       catalog = catalog_path ? JSON.parse(File.read(catalog_path)) : {}
@@ -106,6 +112,26 @@ module Kaleidl
         "hierarchical" => label.hierarchical, "sequence_value" => label.sequence_value,
         "position" => label.position, "labeller_id" => label.labeller_id
       }
+    end
+
+    # The profile behind a path: the compiled form with --compiled, the
+    # YAML or LML realization otherwise.
+    def load_profile_arg(path, compiled: false)
+      compiled ? Kaleidl.load_profile_compiled(File.read(path)) : Kaleidl.load_profile(path)
+    end
+
+    def compile(argv)
+      profile_path, out_path = argv
+      raise Failure.new("usage: kaleidl compile PROFILE [OUT]", 2) unless profile_path
+
+      text = Kaleidl.load_profile(profile_path).to_compiled
+      if out_path
+        File.write(out_path, text)
+        $stdout.puts "#{out_path}\t#{text.bytesize} bytes\t#{Kaleidl::COMPILED_PROFILE_SCHEMA}"
+      else
+        $stdout.print(text.end_with?("\n") ? text : "#{text}\n")
+      end
+      0
     end
 
     # Yields the non-empty element ids of a document tree in document

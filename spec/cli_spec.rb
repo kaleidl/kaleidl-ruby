@@ -105,6 +105,23 @@ RSpec.describe Kaleidl::CLI do
       expect(JSON.parse(output)).to eq(want)
     end
 
+    it "labels from a compiled profile identically to the source" do
+      status, output, = run_cli("compile", profile_lml)
+      expect(status).to eq(0)
+      compiled = file_with(output, ".kaleidl.json")
+
+      status, labels, = run_cli("label", "--compiled", compiled, document)
+      expect(status).to eq(0)
+      expect(JSON.parse(labels)).to eq(expected)
+    end
+
+    it "refuses a compiled profile with a foreign schema tag, with exit 1" do
+      foreign = file_with({ "schema" => "kaleidl-profile-compiled/2", "instances" => [] }, ".json")
+      status, _, err = run_cli("label", "--compiled", foreign, document)
+      expect(status).to eq(1)
+      expect(err).to include("unsupported compiled profile schema")
+    end
+
     it "refuses a document whose element has no type, with exit 1" do
       status, _, err = run_cli("label", profile, file_with({ "children" => [] }, ".json"))
       expect(status).to eq(1)
@@ -115,6 +132,30 @@ RSpec.describe Kaleidl::CLI do
       status, _, err = run_cli("label", profile)
       expect(status).to eq(2)
       expect(err).to include("usage: kaleidl label")
+    end
+  end
+
+  describe "compile" do
+    it "prints the compiled-profile envelope of an LML profile, which reloads to the same profile" do
+      status, output, = run_cli("compile", profile_lml)
+      expect(status).to eq(0)
+      expect(output.end_with?("\n")).to be(true)
+      expect(JSON.parse(output)["schema"]).to eq(Kaleidl::COMPILED_PROFILE_SCHEMA)
+      expect(Kaleidl.load_profile_compiled(output)).to eq(Kaleidl.load_profile(profile_lml))
+    end
+
+    it "writes the file it is given and says where" do
+      out = File.join(Dir.mktmpdir, "iso.kaleidl.json")
+      status, output, = run_cli("compile", profile_lml, out)
+      expect(status).to eq(0)
+      expect(output).to match(%r{\A#{Regexp.escape(out)}\t\d+ bytes\tkaleidl-profile-compiled/1\n})
+      expect(Kaleidl.load_profile_compiled(File.read(out))).to eq(Kaleidl.load_profile(profile_lml))
+    end
+
+    it "is a usage error without a profile" do
+      status, _, err = run_cli("compile")
+      expect(status).to eq(2)
+      expect(err).to include("usage: kaleidl compile")
     end
   end
 

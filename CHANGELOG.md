@@ -6,6 +6,15 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ### Added
 
+- Compiled profiles (kaleidl/kaleidl-rs#86): `Profile#to_compiled` /
+  `Kaleidl.profile_to_compiled(profile)` write the core's cache form (a
+  `kaleidl-profile-compiled/1` JSON envelope) and
+  `Kaleidl.load_profile_compiled(source)` restores the identical
+  `Kaleidl::Profile` without the grammar — about 100× faster than the
+  LML load in the core's `bench` table — refusing a foreign schema tag
+  and anything the loaders refuse. The CLI gains `kaleidl compile
+  PROFILE [OUT]` and `kaleidl label --compiled PROFILE DOCUMENT`. The
+  pinned core moves to e9a10c8 (kaleidl/kaleidl-rs#88, #90).
 - The `kaleidl` command line (kaleidl/kaleidl-ruby#107): the gem ships
   `exe/kaleidl` — `kaleidl label PROFILE DOCUMENT [--catalog FILE]
   [--format json|text]` prints the labels keyed by element id
