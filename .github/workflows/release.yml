@@ -24,6 +24,21 @@ on:
         type: boolean
         default: false
 
+# The Rust toolchain of the cross-gems (the rb-sys Dockerfile installs it
+# as RUSTUP_DEFAULT_TOOLCHAIN; the build step below rewrites "stable" to
+# this value). Pinned, not floating: Rust 1.101 switched the windows-gnu
+# targets to the native static-TLS thread_local! implementation, whose
+# TLS block Windows initialises only for the thread that calls
+# LoadLibrary and for threads created afterwards — a host whose threads
+# predate the extension (metanorma's parallel worker pool) aborts on the
+# first thread-local read inside the engine (kaleidl/kaleidl#107). The
+# 0.1.30-0.1.32 binaries used the FLS-based implementation, which is
+# load-order independent, and so does every later one until the pin
+# moves. Revisit only when the engine's thread-local caches degrade
+# gracefully (try_with) instead of panicking.
+env:
+  RUST_TOOLCHAIN: "1.100.0"
+
 # ONE release at a time — fixed group so duplicate dispatches serialize
 # (a duplicate QUEUES behind an in-flight publish instead of racing it
 # into a half-published gem; the parsanol-ruby lesson).
@@ -111,6 +126,10 @@ jobs:
           # The repo stores the setup scripts executable; curl does not.
           chmod +x "$docker_dir"/setup/*.sh
           sed -i 's/1\.13\.0\.rc1/1.13.0/' "$docker_dir/Dockerfile"
+          # The pinned toolchain (see RUST_TOOLCHAIN at the top): the
+          # images' rustup installs their default as "stable".
+          sed -i "s/RUSTUP_DEFAULT_TOOLCHAIN=\"stable\"/RUSTUP_DEFAULT_TOOLCHAIN=\"$RUST_TOOLCHAIN\"/" "$docker_dir/Dockerfile"
+          grep -n "RUSTUP_DEFAULT_TOOLCHAIN" "$docker_dir/Dockerfile"
           # The darwin images' osxcross wrappers (aarch64-apple-darwin-cc
           # ...) are shebang-less scripts; the rb-sys Dockerfile runs
           # osxcross-shebang.sh to add the missing #!/bin/sh, but that

@@ -4,6 +4,22 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The Windows binaries build with Rust 1.100.0 again
+  (kaleidl/kaleidl#107): Rust 1.101 switched the windows-gnu targets to
+  the native static-TLS `thread_local!` implementation, whose TLS block
+  Windows initialises only for the thread that loads the extension and
+  for threads created afterwards — a host that requires `kaleidl` after
+  its worker threads exist (metanorma's parallel output stage) aborted
+  on the first thread-local read inside the engine. 0.1.33 and 0.1.34
+  were built with it; 0.1.32 is the last release without the defect.
+  The release workflow pins the cross-build toolchain (`RUST_TOOLCHAIN`),
+  CI compiles with the same one, and a Windows CI leg now loads the
+  extension after a thread exists and labels from that thread — it must
+  answer, not abort. The pin stays until the engine's thread-local caches
+  degrade gracefully instead of panicking.
+
 ### Added
 
 - The Asciidoctor adapter ships in the gem
