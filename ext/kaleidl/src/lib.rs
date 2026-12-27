@@ -39,10 +39,11 @@
 //! only change is the core dependency, now a pinned git rev.
 
 use magnus::{
-    function, kwargs, prelude::*, r_hash::ForEach, scan_args::scan_args,
+    function, kwargs, method, prelude::*, r_hash::ForEach, scan_args::scan_args,
     try_convert::TryConvert, Error, ExceptionClass, IntoValue, RArray, RHash, Ruby, Value,
 };
 use serde_json::Value as Json;
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 use kaleidl::{
@@ -473,13 +474,93 @@ pub fn label(
     engine
         .label(&tree)
         .map_err(|err| core_error(ruby, err))?;
+    labels_map_to_ruby(ruby, engine.result().labels_by_element_id())
+}
+
+// Element id → `Kaleidl::Label` for a core labels map.
+fn labels_map_to_ruby(
+    ruby: &Ruby,
+    labels: &HashMap<String, Label>,
+) -> Result<RHash, Error> {
     let module = ruby.define_module("Kaleidl")?;
     let label_class: Value = module.const_get("Label")?;
     let out = ruby.hash_new();
-    for (id, label) in engine.result().labels_by_element_id() {
+    for (id, label) in labels {
         out.aset(id.as_str(), label_to_ruby(ruby, label, label_class)?)?;
     }
     Ok(out)
+}
+
+/// The child-index path a relabel takes: an Array of non-negative
+/// Integers from the tree root.
+fn path_from_value(ruby: &Ruby, value: Value) -> Result<Vec<usize>, Error> {
+    let array = RArray::try_convert(value).map_err(|_| {
+        engine_error(ruby, "relabel path must be an Array of child indices")
+    })?;
+    let mut path = Vec::with_capacity(array.len());
+    for index in 0..array.len() {
+        let item: Value = array.entry(index as isize)?;
+        let child: i64 = TryConvert::try_convert(item).map_err(|_| {
+            engine_error(ruby, "relabel path must be an Array of child indices")
+        })?;
+        if child < 0 {
+            return Err(engine_error(
+                ruby,
+                "relabel path indices must not be negative",
+            ));
+        }
+        path.push(child as usize);
+    }
+    Ok(path)
+}
+
+/// The stateful relabel session (kaleidl/kaleidl-rs#91): a
+/// `Kaleidl::Native::Session` wraps the core's `Session` — the engine
+/// plus the tree it labeled, kept alive — so `relabel(path, subtree)`
+/// splices a replacement subtree in and `labels_by_element_id`
+/// reflects the edited document.
+#[magnus::wrap(class = "Kaleidl::Native::Session", free_immediately, size)]
+struct NativeSession {
+    inner: RefCell<kaleidl::Session>,
+}
+
+impl NativeSession {
+    fn create(
+        ruby: &Ruby,
+        profile: Value,
+        tree: Value,
+        labels: Option<RHash>,
+    ) -> Result<NativeSession, Error> {
+        let profile = profile_from_value(ruby, profile)?;
+        let tree = element_from_value(ruby, tree)?;
+        let labels_map: HashMap<String, String> = match labels {
+            None => HashMap::new(),
+            Some(hash) => hash.to_hash_map().map_err(|err| engine_error(ruby, err))?,
+        };
+        let session = kaleidl::Session::label(profile, labels_map, tree)
+            .map_err(|err| core_error(ruby, err))?;
+        Ok(NativeSession {
+            inner: RefCell::new(session),
+        })
+    }
+
+    fn relabel(
+        ruby: &Ruby,
+        this: &NativeSession,
+        path: Value,
+        subtree: Value,
+    ) -> Result<(), Error> {
+        let path = path_from_value(ruby, path)?;
+        let subtree = element_from_value(ruby, subtree)?;
+        this.inner
+            .borrow_mut()
+            .relabel(&path, subtree)
+            .map_err(|err| core_error(ruby, err))
+    }
+
+    fn labels_by_element_id(ruby: &Ruby, this: &NativeSession) -> Result<RHash, Error> {
+        labels_map_to_ruby(ruby, this.inner.borrow().result().labels_by_element_id())
+    }
 }
 
 // `Engine.label(profile, tree, labels = nil)` — Ruby arity with the
@@ -598,6 +679,14 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
 
     let engine = native.define_module("Engine")?;
     engine.define_module_function("label", function!(label_scan_args, -1))?;
+
+    let session = native.define_class("Session", ruby.class_object())?;
+    session.define_singleton_method("new", function!(NativeSession::create, 3))?;
+    session.define_method("relabel", method!(NativeSession::relabel, 2))?;
+    session.define_method(
+        "labels_by_element_id",
+        method!(NativeSession::labels_by_element_id, 0),
+    )?;
 
     Ok(())
 }

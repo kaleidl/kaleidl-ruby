@@ -161,3 +161,114 @@ RSpec.describe Kaleidl::Engine do
     end
   end
 end
+
+# Incremental relabel (kaleidl/kaleidl-rs#91): `Engine#relabel(path,
+# subtree)` equals a full `label` of the edited tree, label for label,
+# for every subtree of the vector documents — and chains.
+RSpec.describe Kaleidl::Engine, "#relabel" do
+  RELABEL_SETS = [
+    ["iso_iec_label_style.yaml", "golden-tree.json", nil],
+    ["iso_iec_label_style.yaml", "multi-annex-tree.json", nil],
+    ["iso_iec_label_style.yaml", "explicit-number-tree.json", nil],
+    ["parent_separator_label_style.yaml", "parent-separator-tree.json", nil],
+    ["jis_2019_label_style.yaml", "jis-tree.json", nil]
+  ].freeze
+
+  def all_paths(node, prefix = [], out = [])
+    out << prefix
+    node.fetch("children", []).each_with_index do |child, index|
+      all_paths(child, prefix + [index], out)
+    end
+    out
+  end
+
+  def node_at(node, path)
+    path.reduce(node) { |current, index| current.fetch("children")[index] }
+  end
+
+  def replace_at(node, path, replacement)
+    return replacement if path.empty?
+
+    head = path[0...-1]
+    parent = head.reduce(node) { |current, index| current.fetch("children")[index] }
+    parent.fetch("children")[path[-1]] = replacement
+    node
+  end
+
+  # The three edits a subtree gets: a child appended, the last child
+  # removed, and the subtree replaced unchanged.
+  def mutate(node, kind)
+    copy = Marshal.load(Marshal.dump(node))
+    case kind
+    when 0
+      template = copy.fetch("children", [nil]).first ||
+                 { "type" => "clause", "id" => "new-clause", "context" => "ClauseContext" }
+      added = Marshal.load(Marshal.dump(template))
+      added["id"] = "#{template['id'] || 'node'}--added"
+      added["children"] = []
+      copy["children"] = copy.fetch("children", []) + [added]
+    when 1
+      copy.fetch("children", []).pop
+    end
+    copy
+  end
+
+  def labels_of(profile, labels, root)
+    Kaleidl::Engine.new(profile, labels || {}).label(root).labels_by_element_id
+  end
+
+  RELABEL_SETS.each do |(profile_name, document_name, labels_name)|
+    it "relabels #{document_name} to the full labeling of the edited tree" do
+      profile = Kaleidl.load_profile(File.join(VECTORS, "profiles", profile_name))
+      labels = labels_name &&
+               JSON.parse(File.read(File.join(VECTORS, "documents", labels_name)))
+      root = JSON.parse(File.read(File.join(VECTORS, "documents", document_name)))["root"]
+      all_paths(root).each do |path|
+        (0..2).each do |kind|
+          replaced = mutate(node_at(root, path), kind)
+          edited = replace_at(Marshal.load(Marshal.dump(root)), path,
+                              Marshal.load(Marshal.dump(replaced)))
+          want = labels_of(profile, labels, edited)
+
+          engine = Kaleidl::Engine.new(profile, labels || {}).label(root)
+          expect(engine.relabel(path, replaced)).to be(engine)
+          expect(engine.labels_by_element_id).to eq(want)
+          expect(engine.labels_by_element_id).to be_frozen
+
+          next if kind == 2
+
+          # Chained: a second relabel on the same engine stays equal too.
+          twice = mutate(node_at(edited, path), kind == 0 ? 1 : 0)
+          edited_twice = replace_at(Marshal.load(Marshal.dump(edited)), path,
+                                    Marshal.load(Marshal.dump(twice)))
+          engine.relabel(path, twice)
+          expect(engine.labels_by_element_id)
+            .to eq(labels_of(profile, labels, edited_twice))
+        end
+      end
+    end
+  end
+
+  it "refuses a relabel before a label" do
+    profile = Kaleidl.load_profile(File.join(VECTORS, "profiles", "iso_iec_label_style.yaml"))
+    root = JSON.parse(File.read(File.join(VECTORS, "documents", "golden-tree.json")))["root"]
+    expect { Kaleidl::Engine.new(profile).relabel([0], root) }
+      .to raise_error(Kaleidl::Error, /relabel requires a completed label/)
+  end
+
+  it "refuses a path the labeled tree does not have" do
+    profile = Kaleidl.load_profile(File.join(VECTORS, "profiles", "iso_iec_label_style.yaml"))
+    root = JSON.parse(File.read(File.join(VECTORS, "documents", "golden-tree.json")))["root"]
+    engine = Kaleidl::Engine.new(profile).label(root)
+    expect { engine.relabel([99], root) }
+      .to raise_error(Kaleidl::Error, /not in the labeled tree/)
+  end
+
+  it "takes the path as an Array of child indices" do
+    profile = Kaleidl.load_profile(File.join(VECTORS, "profiles", "iso_iec_label_style.yaml"))
+    root = JSON.parse(File.read(File.join(VECTORS, "documents", "golden-tree.json")))["root"]
+    engine = Kaleidl::Engine.new(profile).label(root)
+    expect { engine.relabel("0", root) }
+      .to raise_error(Kaleidl::Error, /Array of child indices/)
+  end
+end

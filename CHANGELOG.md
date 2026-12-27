@@ -6,6 +6,16 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ### Added
 
+- `Kaleidl::Engine#relabel(path, subtree)` (kaleidl/kaleidl-rs#91): the
+  incremental relabel. `label` now keeps the labeled tree in a native
+  session (`Kaleidl::Native::Session`, new), and `relabel` re-labels one
+  replaced subtree — `path` is its child-index path from the root — from
+  the checkpoint the last run left: the subtree is planned from the
+  counters as they stood at its entry, the counters are replayed over
+  the entries after it, and only the labels that moved are rendered
+  again; `labels_by_element_id` then equals a full `label` of the edited
+  tree (spec: every subtree of five vector documents, three edits each,
+  chained). The pinned core moves to 5e7bf9a (the `Session`).
 - `kaleidl lint [--format text|json] PROFILE...` and `Kaleidl.lint(profile)`
   / `Profile#lint` (kaleidl/kaleidl-rs#101): the profile lint — instances
   no path from the style reaches, contexts no labeller labels in,
