@@ -81,6 +81,7 @@ the labels are identical across platforms.
 ```sh
 kaleidl label iso_iec_label_style.yaml document.json     # labels keyed by element id (JSON)
 kaleidl label iso_iec_label_style.yaml document.json --format text
+kaleidl label iso_iec_label_style.yaml document.json --format manifest  # every label's provenance
 kaleidl label vocab-label-style.yaml vocab-tree.json --catalog labels-fr.json
 kaleidl to-lml iso_iec_label_style.yaml                  # the canonical LML realization
 kaleidl validate iso_iec_label_style.yaml other.yaml     # load each profile; exit 1 on failure
@@ -91,7 +92,11 @@ A profile path ending in `.yaml`/`.yml` parses as YAML, anything else as
 LML. The document is the testsuite vectors' JSON shape: a `root` element
 (or the bare element) with `id`, `type`, `context`, `definition`,
 `number` and `children`. `label` prints the same `{assignment,
-reference}` map `Kaleidl::Engine#label` returns; `--catalog` takes a
+reference}` map `Kaleidl::Engine#label` returns; `--format manifest`
+prints each label's full `Kaleidl::Label` record instead —
+`hierarchical` (the ancestor-chain path), `sequence_value`, `position`
+and `labeller_id` — keyed by element id in document order, so a label
+can be read as the outcome of its labeller; `--catalog` takes a
 host label catalog (MN 112 label catalog messages). Errors print to
 stderr with the typed error's message and exit 1; usage errors exit 2.
 

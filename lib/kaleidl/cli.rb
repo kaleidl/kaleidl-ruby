@@ -11,9 +11,11 @@ module Kaleidl
       usage: kaleidl <command> [options] [args]
 
       commands:
-        label PROFILE DOCUMENT [--catalog FILE] [--format json|text]
+        label PROFILE DOCUMENT [--catalog FILE] [--format json|text|manifest]
             label the document tree with the profile; prints the labels
-            keyed by element id (assignment and reference)
+            keyed by element id (assignment and reference); manifest adds
+            each label's provenance: hierarchical path, sequence_value,
+            position and labeller_id
         to-lml PROFILE
             print the canonical LML realization of a profile
         validate PROFILE...
@@ -63,13 +65,13 @@ module Kaleidl
       catalog_path = nil
       format = "json"
       OptionParser.new do |opts|
-        opts.banner = "usage: kaleidl label [--catalog FILE] [--format json|text] PROFILE DOCUMENT"
+        opts.banner = "usage: kaleidl label [--catalog FILE] [--format json|text|manifest] PROFILE DOCUMENT"
         opts.on("--catalog FILE", "host label catalog: JSON message id -> Fluent pattern") { |v| catalog_path = v }
-        opts.on("--format FORMAT", %w[json text], "json (default) or text") { |v| format = v }
+        opts.on("--format FORMAT", %w[json text manifest], "json (default), text or manifest") { |v| format = v }
       end.parse!(argv)
       profile_path, document_path = argv
       unless profile_path && document_path
-        raise Failure.new("usage: kaleidl label [--catalog FILE] [--format json|text] PROFILE DOCUMENT", 2)
+        raise Failure.new("usage: kaleidl label [--catalog FILE] [--format json|text|manifest] PROFILE DOCUMENT", 2)
       end
 
       profile = Kaleidl.load_profile(profile_path)
@@ -78,8 +80,15 @@ module Kaleidl
       catalog = catalog_path ? JSON.parse(File.read(catalog_path)) : {}
       labels = Kaleidl::Engine.new(profile, catalog).label(build_element(root)).labels_by_element_id
 
-      if format == "text"
+      case format
+      when "text"
         labels.each { |id, label| $stdout.puts "#{id}\t#{label.value}\t#{label.reference}" }
+      when "manifest"
+        out = {}
+        walk_ids(root) do |id|
+          out[id] = manifest_entry(labels[id]) if labels.key?(id)
+        end
+        $stdout.puts JSON.generate(out)
       else
         out = labels.to_h do |id, label|
           [id, { "assignment" => label.value, "reference" => label.reference }]
@@ -87,6 +96,27 @@ module Kaleidl
         $stdout.puts JSON.generate(out)
       end
       0
+    end
+
+    # The full provenance record of one label, the same shape the core's
+    # `manifest` bin prints (kaleidl/kaleidl-rs#85).
+    def manifest_entry(label)
+      {
+        "assignment" => label.value, "reference" => label.reference,
+        "hierarchical" => label.hierarchical, "sequence_value" => label.sequence_value,
+        "position" => label.position, "labeller_id" => label.labeller_id
+      }
+    end
+
+    # Yields the non-empty element ids of a document tree in document
+    # order (the manifest's key order, as in the core's manifest bin).
+    def walk_ids(node, &block)
+      unless node.is_a?(Hash)
+        return
+      end
+
+      yield node["id"] if node["id"].is_a?(String) && !node["id"].empty?
+      (node["children"] || []).each { |child| walk_ids(child, &block) }
     end
 
     def build_element(node)

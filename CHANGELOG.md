@@ -15,6 +15,12 @@ All notable changes to the `kaleidl` gem are documented here.
   (exit 1 on the first failure); `kaleidl version` prints the gem and
   engine versions. A profile parses as YAML when its path ends in
   `.yaml`/`.yml`, otherwise as LML.
+- `kaleidl label --format manifest` (kaleidl/kaleidl-rs#85): the
+  explainable-labels form — one entry per labeled element id in
+  document order carrying the full {Kaleidl::Label} record:
+  `assignment`, `reference`, `hierarchical` (the ancestor-chain path),
+  `sequence_value`, `position` and `labeller_id`. The same entries, in
+  the same order, as the core's `manifest` bin for the same inputs.
 - Asciidoctor numbering prototype (kaleidl/kaleidl-ruby#108):
   `examples/asciidoctor_numbering.rb` — an Asciidoctor Treeprocessor
   (`KaleidlAsciidoctor::Numbering`) that maps a document to the MN 112
