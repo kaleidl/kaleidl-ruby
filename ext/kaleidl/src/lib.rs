@@ -75,6 +75,9 @@ fn core_error(ruby: &Ruby, err: kaleidl::Error) -> Error {
         kaleidl::Error::Resolution(_) => "ResolutionError",
         kaleidl::Error::SequenceExhausted(_) => "SequenceExhaustedError",
         kaleidl::Error::Other(_) => "Error",
+        // Error is #[non_exhaustive] (kaleidl/kaleidl-rs#98): a failure
+        // kind added upstream maps to the gem's base class.
+        _ => "Error",
     };
     Error::new(error_class(ruby, class_name), err.to_string())
 }
