@@ -85,6 +85,7 @@ kaleidl label iso_iec_label_style.yaml document.json --format manifest  # every 
 kaleidl label vocab-label-style.yaml vocab-tree.json --catalog labels-fr.json
 kaleidl compile iso_iec_label_style.lml iso.kaleidl.json   # the cache form, no grammar to load
 kaleidl label --compiled iso.kaleidl.json document.json    # identical labels, faster load
+kaleidl verify iso_iec_label_style.yaml document.json --labels rendered.json  # audit rendered labels; exit 1 on drift
 kaleidl to-lml iso_iec_label_style.yaml                  # the canonical LML realization
 kaleidl validate iso_iec_label_style.yaml other.yaml     # load each profile; exit 1 on failure
 kaleidl version                                          # gem version and engine version
@@ -103,6 +104,19 @@ so a label can be read as the outcome of its labeller; `--catalog`
 takes a host label catalog (MN 112 label catalog messages). Errors
 print to stderr with the typed error's message and exit 1; usage errors
 exit 2.
+
+`verify` audits a document's numbering as rendered: it re-labels the
+tree with the profile and compares the labels the document carries —
+each element's `label` (or `kaleidl-assignment` / `kaleidl-reference`)
+field, or a `{id: label}` map given with `--labels` (strings or
+`{assignment, reference}` objects) — against what the profile produces.
+Every differing element is reported as `changed`, `missing` (the
+profile labels it, the document does not) or `unexpected` (the document
+carries a label the profile does not give), with its `id`, the `found`
+and `expected` label and the expected label's provenance (`labeller`,
+`hierarchical`, `sequence_value`, `position`); `--format json` prints
+`{ok, checked, drift}` instead. Any drift exits 1. `--catalog` and
+`--compiled` work as for `label`.
 
 ## Compiled profiles
 

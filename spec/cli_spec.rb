@@ -135,6 +135,112 @@ RSpec.describe Kaleidl::CLI do
     end
   end
 
+  describe "verify" do
+    def altered_labels
+      JSON.parse(JSON.generate(expected))
+    end
+
+    it "passes when every carried label is what the profile produces" do
+      status, output, = run_cli("verify", profile, document, "--labels", file_with(expected, ".json"))
+      expect(status).to eq(0)
+      expect(output).to eq("ok\t#{expected.size} labels\n")
+    end
+
+    it "catches a deliberately altered label: id, found, expected and provenance, exit 1" do
+      altered = altered_labels
+      altered["general"]["assignment"] = "1.99"
+      status, output, = run_cli("verify", profile, document, "--labels", file_with(altered, ".json"))
+      expect(status).to eq(1)
+      rows = output.lines.map { |line| line.chomp.split("\t") }
+      expect(rows[0]).to eq(
+        ["changed", "general", "found=1.99", "expected=1.1", "found_reference=1.1", "expected_reference=1.1",
+         "labeller=subclause_labeller", "hierarchical=1.1", "sequence_value=1", "position=1"]
+      )
+      expect(rows.last).to eq(["drift", "1 of #{expected.size} labels"])
+    end
+
+    it "catches an altered reference form" do
+      altered = altered_labels
+      altered["note_single"]["reference"] = "Clause 9, NOTE"
+      status, output, = run_cli("verify", profile, document, "--labels", file_with(altered, ".json"))
+      expect(status).to eq(1)
+      expect(output).to include("changed\tnote_single\tfound=NOTE\texpected=NOTE\tfound_reference=Clause 9, NOTE\t")
+    end
+
+    it "reports a label the profile gives but the document does not carry as missing" do
+      altered = altered_labels
+      altered.delete("fig_arch")
+      status, output, = run_cli("verify", profile, document, "--labels", file_with(altered, ".json"))
+      expect(status).to eq(1)
+      expect(output).to include("missing\tfig_arch\tfound=\texpected=Figure 1\tfound_reference=\t")
+      expect(output).to include("labeller=figure_labeller")
+    end
+
+    it "reports a carried label the profile does not give as unexpected" do
+      altered = altered_labels.merge("doc" => "0")
+      status, output, = run_cli("verify", profile, document, "--labels", file_with(altered, ".json"))
+      expect(status).to eq(1)
+      expect(output).to include("unexpected\tdoc\tfound=0\texpected=")
+    end
+
+    it "reads the labels carried on the tree elements (label, kaleidl-assignment/kaleidl-reference)" do
+      tree = JSON.parse(File.read(document))
+      attach = lambda do |node|
+        label = expected[node["id"]]
+        if node["id"] == "general"
+          node["kaleidl-assignment"] = label["assignment"]
+          node["kaleidl-reference"] = label["reference"]
+        elsif label
+          node["label"] = label["assignment"]
+        end
+        (node["children"] || []).each { |child| attach.call(child) }
+      end
+      attach.call(tree["root"])
+      status, output, = run_cli("verify", profile, file_with(tree, ".json"))
+      expect(status).to eq(0)
+      expect(output).to eq("ok\t#{expected.size} labels\n")
+    end
+
+    it "prints a machine report with --format json" do
+      altered = altered_labels
+      altered["general"]["assignment"] = "1.99"
+      status, output, = run_cli(
+        "verify", profile, document, "--labels", file_with(altered, ".json"), "--format", "json"
+      )
+      expect(status).to eq(1)
+      report = JSON.parse(output)
+      expect(report).to include("ok" => false, "checked" => expected.size)
+      expect(report["drift"]).to contain_exactly(
+        a_hash_including(
+          "id" => "general", "kind" => "changed",
+          "found" => { "assignment" => "1.99", "reference" => "1.1" },
+          "expected" => { "assignment" => "1.1", "reference" => "1.1" },
+          "provenance" => a_hash_including("labeller_id" => "subclause_labeller", "hierarchical" => "1.1")
+        )
+      )
+    end
+
+    it "verifies against a compiled profile identically" do
+      _, compiled, = run_cli("compile", profile_lml)
+      status, output, = run_cli("verify", "--compiled", file_with(compiled, ".json"), document,
+                                "--labels", file_with(expected, ".json"))
+      expect(status).to eq(0)
+      expect(output).to eq("ok\t#{expected.size} labels\n")
+    end
+
+    it "exits 1 when the document carries no labels at all, saying why" do
+      status, _, err = run_cli("verify", profile, document)
+      expect(status).to eq(1)
+      expect(err).to include("no labels found in #{document}")
+    end
+
+    it "is a usage error without a document" do
+      status, _, err = run_cli("verify", profile)
+      expect(status).to eq(2)
+      expect(err).to include("usage: kaleidl verify")
+    end
+  end
+
   describe "compile" do
     it "prints the compiled-profile envelope of an LML profile, which reloads to the same profile" do
       status, output, = run_cli("compile", profile_lml)
