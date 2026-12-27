@@ -43,6 +43,14 @@ RSpec.describe Kaleidl::CLI do
     file
   end
 
+  # The non-empty element ids of a document tree, depth-first in document
+  # order — the order the manifest format keys its entries by.
+  def document_ids(node)
+    ids = node["id"].to_s.empty? ? [] : [node["id"]]
+    (node["children"] || []).each { |child| ids.concat(document_ids(child)) }
+    ids
+  end
+
   describe "label" do
     it "prints the golden-tree labels keyed by element id, as JSON" do
       status, output, = run_cli("label", profile, document)
@@ -64,6 +72,25 @@ RSpec.describe Kaleidl::CLI do
         .to eq(expected.transform_values { |label| label["assignment"] })
       expect(rows.to_h { |id, _, reference| [id, reference] })
         .to eq(expected.transform_values { |label| label["reference"] })
+    end
+
+    it "prints every label's provenance with --format manifest, in document order" do
+      status, output, = run_cli("label", profile, document, "--format", "manifest")
+      expect(status).to eq(0)
+      manifest = JSON.parse(output)
+      root = JSON.parse(File.read(document))["root"]
+      expect(manifest.keys).to eq(document_ids(root).select { |id| expected.key?(id) })
+      manifest.each do |id, entry|
+        expect(entry.keys).to eq(%w[assignment reference hierarchical sequence_value position labeller_id])
+        expect(entry["assignment"]).to eq(expected[id]["assignment"])
+        expect(entry["reference"]).to eq(expected[id]["reference"])
+      end
+      expect(manifest["scope"]).to include("hierarchical" => "1", "sequence_value" => "1", "position" => 1,
+        "labeller_id" => "clause_labeller")
+      expect(manifest["general"]).to include("hierarchical" => "1.1", "position" => 1)
+      expect(manifest["fig_arch"]).to include("hierarchical" => "1", "sequence_value" => "1", "position" => 1,
+        "labeller_id" => "figure_labeller")
+      expect(manifest["note_single"]).to include("reference" => "Clause 2, NOTE", "labeller_id" => "note_labeller")
     end
 
     it "applies a host label catalog (--catalog): the -fr vector" do
@@ -156,6 +183,14 @@ RSpec.describe Kaleidl::CLI do
       expect(err).to be_empty
       expect(status.exitstatus).to eq(0)
       expect(JSON.parse(out)).to eq(expected)
+    end
+
+    it "prints the manifest of golden-tree.json with the same two forms per label" do
+      out, err, status = run_exe("label", profile, document, "--format", "manifest")
+      expect(err).to be_empty
+      expect(status.exitstatus).to eq(0)
+      manifest = JSON.parse(out)
+      expect(manifest.transform_values { |entry| entry.slice("assignment", "reference") }).to eq(expected)
     end
 
     it "exits 1 on a missing document, saying why" do
