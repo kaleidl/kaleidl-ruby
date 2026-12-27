@@ -246,7 +246,7 @@ dependencies = [
 [[package]]
 name = "kaleidl"
 version = "0.1.25"
-source = "git+https://github.com/kaleidl/kaleidl-rs?rev=b17ebbf42bc94b3acc2b6ec8a9a2c3f5461a394f#b17ebbf42bc94b3acc2b6ec8a9a2c3f5461a394f"
+source = "git+https://github.com/kaleidl/kaleidl-rs?rev=e9a10c8c6781bfba43b562f7eafba871c74e5d59#e9a10c8c6781bfba43b562f7eafba871c74e5d59"
 dependencies = [
  "parsanol",
  "rhoella",
@@ -345,9 +345,9 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "parsanol"
-version = "1.7.4"
+version = "1.8.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc6f67b61915669c0b1afff4b998817ab5bd721ff2fee25ccebfc37cf9b20024"
+checksum = "f4b1e8de6741915ae168801e9cafc70bb43fd940cf5d695f117072cb7a45f431"
 dependencies = [
  "ahash",
  "getrandom 0.3.4",
@@ -365,9 +365,9 @@ dependencies = [
 
 [[package]]
 name = "parsanol-derive"
-version = "1.7.4"
+version = "1.8.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0e175be9df6fc7f70d510dc43cc9a2ec7d0b1a556f754ac6b0c4450c6fe32625"
+checksum = "25a278a34d1a3952a42d7df6461af217c03482ed5364984b5529a6be64bdaad9"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -465,9 +465,9 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "rhoella"
-version = "0.3.29"
+version = "0.3.63"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f01b8a129cafcd75c0ca614d66094c69c4fae16545464345e6a36a9b22a16813"
+checksum = "b37bd84b21aeff2c9c15d24fc992b2a99fc924578ba4d69f2449b72460ad471c"
 dependencies = [
  "serde",
  "serde_json",

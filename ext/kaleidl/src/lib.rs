@@ -431,6 +431,28 @@ pub fn profile_to_lml(ruby: &Ruby, profile_value: Value) -> Result<String, Error
     kaleidl::profile_to_lml(&profile).map_err(|err| core_error(ruby, err))
 }
 
+// The compiled-profile form (kaleidl/kaleidl-rs#86): the core writes
+// the envelope, so the bytes are the core bin's; the core validates on
+// load, so a foreign schema tag or an unresolved reference is refused
+// here exactly as in Rust.
+pub fn profile_to_compiled(ruby: &Ruby, profile_value: Value) -> Result<String, Error> {
+    let profile = profile_from_value(ruby, profile_value)?;
+    let bytes = kaleidl::profile_to_compiled(&profile).map_err(|err| core_error(ruby, err))?;
+    // The envelope is JSON text: hand Ruby a UTF-8 String, not bytes.
+    String::from_utf8(bytes).map_err(|err| {
+        Error::new(
+            error_class(ruby, "ParseError"),
+            format!("compiled profile write failed: {err}"),
+        )
+    })
+}
+
+pub fn load_profile_compiled(ruby: &Ruby, source: String) -> Result<Value, Error> {
+    let profile =
+        kaleidl::load_profile_compiled(source.as_bytes()).map_err(|err| core_error(ruby, err))?;
+    profile_to_ruby(ruby, &profile)
+}
+
 pub fn label(
     ruby: &Ruby,
     profile_value: Value,
@@ -542,6 +564,8 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     native.define_module_function("load_yaml", function!(load_yaml, 1))?;
     native.define_module_function("load_lml", function!(load_lml, 1))?;
     native.define_module_function("profile_to_lml", function!(profile_to_lml, 1))?;
+    native.define_module_function("profile_to_compiled", function!(profile_to_compiled, 1))?;
+    native.define_module_function("load_profile_compiled", function!(load_profile_compiled, 1))?;
     native.define_module_function("sequence_value", function!(sequence_value, 3))?;
     native.define_module_function("lookup_sequence", function!(lookup_sequence, 1))?;
     native.define_module_function("version", function!(version, 0))?;

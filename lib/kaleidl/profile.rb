@@ -86,6 +86,13 @@ module Kaleidl
       Native.profile_to_lml(self).freeze
     end
 
+    # The compiled-profile form (kaleidl/kaleidl-rs#86): the cache
+    # {Kaleidl.load_profile_compiled} reads without the grammar. A frozen
+    # String carrying the core's bytes.
+    def to_compiled
+      Native.profile_to_compiled(self).freeze
+    end
+
     # The loader Hash form (`{ "instances" => [...] }`) — what the
     # native engine consumes.
     def to_h

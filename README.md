@@ -83,22 +83,45 @@ kaleidl label iso_iec_label_style.yaml document.json     # labels keyed by eleme
 kaleidl label iso_iec_label_style.yaml document.json --format text
 kaleidl label iso_iec_label_style.yaml document.json --format manifest  # every label's provenance
 kaleidl label vocab-label-style.yaml vocab-tree.json --catalog labels-fr.json
+kaleidl compile iso_iec_label_style.lml iso.kaleidl.json   # the cache form, no grammar to load
+kaleidl label --compiled iso.kaleidl.json document.json    # identical labels, faster load
 kaleidl to-lml iso_iec_label_style.yaml                  # the canonical LML realization
 kaleidl validate iso_iec_label_style.yaml other.yaml     # load each profile; exit 1 on failure
 kaleidl version                                          # gem version and engine version
 ```
 
 A profile path ending in `.yaml`/`.yml` parses as YAML, anything else as
-LML. The document is the testsuite vectors' JSON shape: a `root` element
-(or the bare element) with `id`, `type`, `context`, `definition`,
-`number` and `children`. `label` prints the same `{assignment,
-reference}` map `Kaleidl::Engine#label` returns; `--format manifest`
-prints each label's full `Kaleidl::Label` record instead —
-`hierarchical` (the ancestor-chain path), `sequence_value`, `position`
-and `labeller_id` — keyed by element id in document order, so a label
-can be read as the outcome of its labeller; `--catalog` takes a
-host label catalog (MN 112 label catalog messages). Errors print to
-stderr with the typed error's message and exit 1; usage errors exit 2.
+LML; with `--compiled` the path is a compiled profile (`kaleidl compile`)
+instead. The document is the testsuite vectors' JSON shape: a `root`
+element (or the bare element) with `id`, `type`, `context`,
+`definition`, `number` and `children`. `label` prints the same
+`{assignment, reference}` map `Kaleidl::Engine#label` returns;
+`--format manifest` prints each label's full `Kaleidl::Label` record
+instead — `hierarchical` (the ancestor-chain path), `sequence_value`,
+`position` and `labeller_id` — keyed by element id in document order,
+so a label can be read as the outcome of its labeller; `--catalog`
+takes a host label catalog (MN 112 label catalog messages). Errors
+print to stderr with the typed error's message and exit 1; usage errors
+exit 2.
+
+## Compiled profiles
+
+Parsing the LML realization runs the grammar — the slowest phase of a
+cold run (about 100× a compiled load in the core's `bench` table). A
+profile that does not change between runs is compiled once and loaded
+without the grammar (kaleidl/kaleidl-rs#86):
+
+```ruby
+bytes = profile.to_compiled                # or Kaleidl.profile_to_compiled(profile)
+again = Kaleidl.load_profile_compiled(bytes)
+again == profile                           # => true
+```
+
+The form is the core's — a `kaleidl-profile-compiled/1` envelope beside
+the instance list, the same bytes in every runtime — and loading it
+refuses a foreign schema tag and anything the loaders refuse (a
+duplicate name, an unresolved `{ref:}`), so a stale or hand-edited
+cache never labels differently from its source.
 
 ## Working with profiles
 

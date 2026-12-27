@@ -44,6 +44,42 @@ RSpec.describe "Kaleidl loaders" do
     end
   end
 
+  describe "the compiled-profile form (kaleidl/kaleidl-rs#86)" do
+    it "round-trips both realizations through the compiled bytes" do
+      [iso_yaml, iso_lml].each do |path|
+        profile = Kaleidl.load_profile(path)
+        compiled = profile.to_compiled
+
+        expect(compiled).to be_frozen
+        expect(JSON.parse(compiled)["schema"]).to eq(Kaleidl::COMPILED_PROFILE_SCHEMA)
+        expect(Kaleidl.profile_to_compiled(profile)).to eq(compiled)
+        expect(Kaleidl.load_profile_compiled(compiled)).to eq(profile)
+      end
+    end
+
+    it "refuses a foreign schema tag" do
+      compiled = JSON.parse(Kaleidl.load_profile(iso_yaml).to_compiled)
+      compiled["schema"] = "kaleidl-profile-compiled/2"
+      expect { Kaleidl.load_profile_compiled(JSON.generate(compiled)) }
+        .to raise_error(Kaleidl::ParseError, /unsupported compiled profile schema/)
+    end
+
+    it "refuses bytes that are not a compiled profile" do
+      ["{}", "not json", ""].each do |source|
+        expect { Kaleidl.load_profile_compiled(source) }
+          .to raise_error(Kaleidl::ParseError, /compiled profile parse failed|schema/)
+      end
+    end
+
+    it "applies the loaders' validation to a hand-edited cache" do
+      compiled = JSON.parse(Kaleidl.load_profile(iso_yaml).to_compiled)
+      labeller = compiled["instances"].find { |instance| instance["type"] == "Labeller" }
+      labeller["properties"]["sequence"] = { "ref" => "NoSuchSequence" }
+      expect { Kaleidl.load_profile_compiled(JSON.generate(compiled)) }
+        .to raise_error(Kaleidl::ResolutionError, /NoSuchSequence/)
+    end
+  end
+
   describe "MN 112 Validation rejections" do
     it "rejects a wrong schema and duplicate instance names" do
       expect { Kaleidl.load_yaml("schema: mn112/2\ninstances: []\n") }
