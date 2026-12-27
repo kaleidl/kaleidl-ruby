@@ -272,6 +272,7 @@ library. Nothing else runs inside a worker Ractor.
 
 - [Playground](https://www.kaleidl.org/playground) — try a profile in the browser
 - [Performance](https://www.kaleidl.org/performance) — cross-runtime timings over the testsuite vectors
+- [Explainable labels](https://www.kaleidl.org/labels/explained) — the provenance behind every label
 - [Guide](https://www.kaleidl.org/guide) — write your first profile
 - [Examples](https://github.com/kaleidl/kaleidl-testsuite) — shared profiles and worked documents
 
