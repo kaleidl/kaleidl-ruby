@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
-require_relative "../examples/asciidoctor_numbering"
+require_relative "../lib/kaleidl/asciidoctor_numbering"
 
 # The Asciidoctor numbering prototype (kaleidl/kaleidl-ruby#108): an
 # Asciidoctor document labelled by an MN 112 profile — the same
@@ -119,5 +119,41 @@ RSpec.describe KaleidlAsciidoctor::Numbering do
     expect(html).to include("2 Requirements</h2>")
     expect(html).to include("Annex A Extra</h2>")
     expect(html).to include("A.1 Annex detail</h3>")
+  end
+
+  describe "the kaleidl-profile document attribute" do
+    around do |example|
+      KaleidlAsciidoctor.register!
+      example.run
+    ensure
+      Asciidoctor::Extensions.unregister(:kaleidl_profile)
+    end
+
+    it "numbers a document that names the profile with the attribute" do
+      source = <<~ADOC
+        :kaleidl-profile: #{profile}
+        :sectnums!:
+
+        [[scope]]
+        == Scope
+
+        [[general]]
+        === General
+
+        [[fig_arch]]
+        .Architecture
+        image::arch.png[alt=Architecture]
+      ADOC
+      html = Asciidoctor.convert(source, safe: :safe)
+      expect(html).to include("1 Scope</h2>")
+      expect(html).to include("1.1 General</h3>")
+      expect(html).to include("Figure 1. Architecture")
+    end
+
+    it "leaves a document without the attribute to Asciidoctor's own numbering" do
+      html = Asciidoctor.convert("== Scope\n", safe: :safe)
+      expect(html).to include("Scope</h2>")
+      expect(html).not_to include("1 Scope")
+    end
   end
 end

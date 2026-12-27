@@ -123,6 +123,57 @@ refuses a foreign schema tag and anything the loaders refuse (a
 duplicate name, an unresolved `{ref:}`), so a stale or hand-edited
 cache never labels differently from its source.
 
+## Asciidoctor numbering
+
+`kaleidl/asciidoctor_numbering` is an Asciidoctor extension that numbers a
+document from an MN 112 profile — sections as clauses and subclauses,
+appendices as annexes, figures, tables, examples, notes and lists —
+replacing Asciidoctor's own counters, captions and xref text.
+`asciidoctor` is a development dependency of this repository, never a
+dependency of the gem: require the file where Asciidoctor is installed.
+
+In code:
+
+```ruby
+require "kaleidl/asciidoctor_numbering"
+
+registry = KaleidlAsciidoctor.registry("iso_iec_label_style.yaml")
+Asciidoctor.convert(source, extension_registry: registry)
+```
+
+From the command line, name the profile with the `kaleidl-profile`
+document attribute (a path relative to the document):
+
+```sh
+asciidoctor -r kaleidl/asciidoctor_numbering \
+  -a kaleidl-profile=iso_iec_label_style.yaml document.adoc
+```
+
+Run Asciidoctor with `:sectnums:` off: the adapter prefixes the section
+titles with the profile's assignment (`1 Scope`, `1.1 General`,
+`Annex A Extra`), replaces the block captions with the assignment
+(`Figure A.1.`, `Table 1.`), sets `kaleidl-assignment` and
+`kaleidl-reference` attributes on every labelled node, and renders
+`<<id>>` xrefs with the target's reference label (`Clause 1`, `1.1`,
+`Annex A`). `KaleidlAsciidoctor.rows(document)` lists the labels as
+`[kind, id, assignment, reference]` rows.
+
+What Asciidoctor's own numbering cannot express — and the profile can,
+which is why the adapter exists:
+
+- the sequence a number comes from and its format (Roman, alphabetic,
+  CJK, ledger numerals, custom `CharacterSequence` expansions);
+- the labeller and context chain that produced a label (which context
+  declared it, the hierarchical path, the position);
+- conditional templates (`element_count_gt` … — `NOTE` vs `NOTE 1`);
+- per-language designation wordings through the Fluent catalog
+  (`Clause` / `Article` / `Paragraphe`);
+- the reference form distinct from the assignment (`Clause 2, NOTE` for
+  a note; term words on first-level references only: `Clause 1` but
+  bare `1.1`);
+- the label provenance record (`kaleidl label --format manifest`), so a
+  rendered document can be audited.
+
 ## Working with profiles
 
 The loaders return a `Kaleidl::Profile` — the profile's instance table as
