@@ -88,6 +88,7 @@ kaleidl label --compiled iso.kaleidl.json document.json    # identical labels, f
 kaleidl verify iso_iec_label_style.yaml document.json --labels rendered.json  # audit rendered labels; exit 1 on drift
 kaleidl to-lml iso_iec_label_style.yaml                  # the canonical LML realization
 kaleidl validate iso_iec_label_style.yaml other.yaml     # load each profile; exit 1 on failure
+kaleidl lint iso_iec_label_style.yaml                    # the profile lint; exit 1 on an error finding
 kaleidl version                                          # gem version and engine version
 ```
 
@@ -104,6 +105,17 @@ so a label can be read as the outcome of its labeller; `--catalog`
 takes a host label catalog (MN 112 label catalog messages). Errors
 print to stderr with the typed error's message and exit 1; usage errors
 exit 2.
+
+`lint` reviews a profile before it ships, from the profile alone:
+instances no path from the style reaches (`unreachable_instance`),
+contexts no labeller labels in (`context_without_labeller`), labellers
+without a template (`labeller_without_template`, an error), duplicate
+labeller ids (`duplicate_labeller_id`) and sequences shadowing a built-in
+(`sequence_shadows_builtin`), most severe first. Each finding names the
+instance it is about and a message; `--format json` prints a
+`{path: [findings]}` object; an `error` finding exits 1.
+`Kaleidl.lint(profile)` / `Profile#lint` return the findings as an array
+of hashes.
 
 `verify` audits a document's numbering as rendered: it re-labels the
 tree with the profile and compares the labels the document carries —

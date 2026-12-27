@@ -108,6 +108,17 @@ module Kaleidl
       Native.load_profile_compiled(source)
     end
 
+    # Lints a loaded profile (kaleidl/kaleidl-rs#101): the findings a
+    # reviewer wants before a profile ships, as an Array of Hashes —
+    # +code+ (+unreachable_instance+, +context_without_labeller+,
+    # +labeller_without_template+, +duplicate_labeller_id+,
+    # +sequence_shadows_builtin+), +severity+ ("error" or "warning"),
+    # +instance+ (the instance name, or nil) and +message+ — most severe
+    # first. Computed from the profile alone; no document is needed.
+    def lint(profile)
+      Native.lint(profile)
+    end
+
     # Evaluates a sequence model at a 1-based +position+; +sequence+ is
     # a sequence name (resolved through +lookup+, the context's
     # registered specs, then the builtin MN 112 registry) or a spec

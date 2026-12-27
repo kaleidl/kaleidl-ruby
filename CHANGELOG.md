@@ -4,6 +4,17 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- `kaleidl lint [--format text|json] PROFILE...` and `Kaleidl.lint(profile)`
+  / `Profile#lint` (kaleidl/kaleidl-rs#101): the profile lint — instances
+  no path from the style reaches, contexts no labeller labels in,
+  labellers without a template (an error), duplicate labeller ids and
+  sequences shadowing a built-in, most severe first; the CLI prints one
+  finding per line (path, severity, code, instance, message) or a
+  `{path: [findings]}` JSON object and exits 1 on an error finding. The
+  pinned core moves to 3c1cc1d (the lint itself).
+
 ### Changed
 
 - The pinned core moves to 8ce5079 (kaleidl/kaleidl-testsuite#90): the
