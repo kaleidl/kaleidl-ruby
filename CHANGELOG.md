@@ -6,6 +6,17 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ### Added
 
+- The Asciidoctor adapter ships in the gem
+  (kaleidl/kaleidl-ruby#108): `lib/kaleidl/asciidoctor_numbering.rb` —
+  `KaleidlAsciidoctor.registry(profile)` (the numbering Treeprocessor
+  plus the xref postprocessor) and `KaleidlAsciidoctor.register!` for the
+  `:kaleidl-profile:` document-attribute form
+  (`asciidoctor -r kaleidl/asciidoctor_numbering -a kaleidl-profile=…`);
+  `examples/asciidoctor_numbering.rb` stays as the standalone command
+  line. `asciidoctor` remains a development dependency: the file is
+  required only where Asciidoctor is installed. README documents both
+  ways in and the list of what Asciidoctor's own numbering cannot
+  express. Specs cover the attribute form.
 - Compiled profiles (kaleidl/kaleidl-rs#86): `Profile#to_compiled` /
   `Kaleidl.profile_to_compiled(profile)` write the core's cache form (a
   `kaleidl-profile-compiled/1` JSON envelope) and
