@@ -16,6 +16,13 @@ module Kaleidl
             keyed by element id (assignment and reference); manifest adds
             each label's provenance: hierarchical path, sequence_value,
             position and labeller_id; --compiled reads a compiled profile
+        verify [--labels FILE] [--catalog FILE] [--format text|json] [--compiled] PROFILE DOCUMENT
+            re-label the document and check the labels the document
+            carries — each element's "label" (or "kaleidl-assignment" /
+            "kaleidl-reference") field, or a {id: label} map given with
+            --labels — against the profile; every element whose label
+            differs is reported with its expected label and provenance,
+            and the command exits 1 on any drift
         compile PROFILE [OUT]
             compile the profile to the cache form (JSON) — loads without
             the grammar; printed to stdout, or written to OUT
@@ -49,6 +56,7 @@ module Kaleidl
       command, *rest = argv
       case command
       when "label" then label(rest)
+      when "verify" then verify(rest)
       when "compile" then compile(rest)
       when "to-lml" then to_lml(rest)
       when "validate" then validate(rest)
@@ -102,6 +110,140 @@ module Kaleidl
         $stdout.puts JSON.generate(out)
       end
       0
+    end
+
+    # `kaleidl verify`: re-label the document tree and compare the labels
+    # the document carries — inline element fields or a {id: label} map —
+    # with what the profile produces; every differing element is reported.
+    def verify(argv)
+      catalog_path = nil
+      labels_path = nil
+      format = "text"
+      compiled = false
+      OptionParser.new do |opts|
+        opts.banner = "usage: kaleidl verify [--labels FILE] [--catalog FILE] [--format text|json] [--compiled] PROFILE DOCUMENT"
+        opts.on("--labels FILE", "labels map JSON: element id -> label string or {assignment, reference}") { |v| labels_path = v }
+        opts.on("--catalog FILE", "host label catalog: JSON message id -> Fluent pattern") { |v| catalog_path = v }
+        opts.on("--format FORMAT", %w[text json], "text (default) or json") { |v| format = v }
+        opts.on("--compiled", "PROFILE is a compiled profile (kaleidl compile), not LML or YAML") { compiled = true }
+      end.parse!(argv)
+      profile_path, document_path = argv
+      unless profile_path && document_path
+        raise Failure.new("usage: kaleidl verify [--labels FILE] [--catalog FILE] [--format text|json] [--compiled] PROFILE DOCUMENT", 2)
+      end
+
+      profile = load_profile_arg(profile_path, compiled: compiled)
+      document = JSON.parse(File.read(document_path))
+      root = document.is_a?(Hash) && document.key?("root") ? document["root"] : document
+      catalog = catalog_path ? JSON.parse(File.read(catalog_path)) : {}
+      expected = Kaleidl::Engine.new(profile, catalog).label(build_element(root)).labels_by_element_id
+      found = labels_path ? found_from_map(JSON.parse(File.read(labels_path))) : found_in_tree(root)
+      if found.empty?
+        raise Failure.new("no labels found in #{document_path} (put label fields on the elements or pass --labels FILE)")
+      end
+
+      drift = verify_drift(root, found, expected)
+      if format == "json"
+        $stdout.puts JSON.generate({ "ok" => drift.empty?, "checked" => found.size, "drift" => drift })
+      elsif drift.empty?
+        $stdout.puts "ok\t#{found.size} labels"
+      else
+        drift.each { |entry| $stdout.puts verify_line(entry) }
+        $stdout.puts "drift\t#{drift.size} of #{found.size} labels"
+      end
+      drift.empty? ? 0 : 1
+    end
+
+    # The labels a tree carries on its elements: any element's "label"
+    # (a string, or an {assignment, reference} object) or its
+    # "kaleidl-assignment" / "kaleidl-reference" fields, keyed by id.
+    def found_in_tree(node, found = {})
+      return found unless node.is_a?(Hash)
+
+      id = node["id"]
+      record = found_record(node["label"])
+      if record.nil? && (node.key?("kaleidl-assignment") || node.key?("kaleidl-reference"))
+        record = found_record("assignment" => node["kaleidl-assignment"], "reference" => node["kaleidl-reference"])
+      end
+      found[id] = record if record && id.is_a?(String) && !id.empty?
+      (node["children"] || []).each { |child| found_in_tree(child, found) }
+      found
+    end
+
+    # A {id => label} map from --labels, each label a string or an
+    # {assignment, reference} object.
+    def found_from_map(map)
+      map.to_h { |id, value| [id, found_record(value) || {}] }
+    end
+
+    # One carried label normalized to {"assignment" =>, "reference" =>}.
+    def found_record(value)
+      case value
+      when String
+        { "assignment" => value }
+      when Hash
+        record = {}
+        record["assignment"] = value["assignment"] if value.key?("assignment")
+        record["reference"] = value["reference"] if value.key?("reference")
+        record.empty? ? nil : record
+      end
+    end
+
+    # Every element whose carried label differs from what the profile
+    # produces: changed (assignment or carried reference differs), missing
+    # (the profile labels the element, the document carries no label) or
+    # unexpected (the document carries a label the profile does not give).
+    def verify_drift(root, found, expected)
+      drift = []
+      seen = {}
+      walk_ids(root) do |id|
+        next if seen[id]
+
+        seen[id] = true
+        compare_label(id, found[id], expected[id], found.key?(id), drift)
+      end
+      found.each_key do |id|
+        drift << verify_entry("unexpected", id, found[id], nil) unless seen[id]
+      end
+      drift
+    end
+
+    def compare_label(id, found_label, expected_label, carried, drift)
+      if expected_label.nil?
+        drift << verify_entry("unexpected", id, found_label, nil) if carried
+      elsif !carried
+        drift << verify_entry("missing", id, nil, expected_label)
+      elsif found_label["assignment"] != expected_label.value ||
+            (found_label.key?("reference") && found_label["reference"] != expected_label.reference)
+        drift << verify_entry("changed", id, found_label, expected_label)
+      end
+    end
+
+    def verify_entry(kind, id, found_label, expected_label)
+      entry = { "id" => id, "kind" => kind, "found" => found_label }
+      if expected_label
+        entry["expected"] = { "assignment" => expected_label.value, "reference" => expected_label.reference }
+        entry["provenance"] = manifest_entry(expected_label).slice(
+          "hierarchical", "sequence_value", "position", "labeller_id"
+        )
+      else
+        entry["expected"] = nil
+        entry["provenance"] = nil
+      end
+      entry
+    end
+
+    def verify_line(entry)
+      provenance = entry["provenance"] || {}
+      found = entry["found"] || {}
+      expected_label = entry["expected"] || {}
+      [
+        entry["kind"], entry["id"],
+        "found=#{found['assignment']}", "expected=#{expected_label['assignment']}",
+        "found_reference=#{found['reference']}", "expected_reference=#{expected_label['reference']}",
+        "labeller=#{provenance['labeller_id']}", "hierarchical=#{provenance['hierarchical']}",
+        "sequence_value=#{provenance['sequence_value']}", "position=#{provenance['position']}"
+      ].join("\t")
     end
 
     # The full provenance record of one label, the same shape the core's
