@@ -246,7 +246,7 @@ dependencies = [
 [[package]]
 name = "kaleidl"
 version = "0.1.25"
-source = "git+https://github.com/kaleidl/kaleidl-rs?rev=d034d212a29cce9ec796acbe815586c255fb4065#d034d212a29cce9ec796acbe815586c255fb4065"
+source = "git+https://github.com/kaleidl/kaleidl-rs?rev=8f0c630abdf71776da322d80bf34443bdf23917b#8f0c630abdf71776da322d80bf34443bdf23917b"
 dependencies = [
  "parsanol",
  "rhoella",
@@ -257,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "kaleidl_ruby"
-version = "0.1.35"
+version = "0.1.36"
 dependencies = [
  "kaleidl",
  "magnus",
