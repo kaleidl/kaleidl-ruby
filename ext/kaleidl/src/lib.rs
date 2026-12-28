@@ -286,6 +286,7 @@ fn element_from_value(ruby: &Ruby, value: Value) -> Result<Element, Error> {
     let context: Option<String> = TryConvert::try_convert(value.funcall::<_, _, Value>("context", ())?)?;
     let definition: Option<String> = TryConvert::try_convert(value.funcall::<_, _, Value>("definition", ())?)?;
     let number: Option<String> = TryConvert::try_convert(value.funcall::<_, _, Value>("number", ())?)?;
+    let target: Option<String> = TryConvert::try_convert(value.funcall::<_, _, Value>("target", ())?)?;
     let children_val: Value = value.funcall("children", ())?;
     let mut parsed = Vec::new();
     if !children_val.is_nil() {
@@ -303,6 +304,7 @@ fn element_from_value(ruby: &Ruby, value: Value) -> Result<Element, Error> {
         context,
         definition,
         number,
+        target,
         children: parsed,
     })
 }
@@ -317,6 +319,7 @@ fn element_from_hash(ruby: &Ruby, hash: RHash) -> Result<Element, Error> {
             context: optional_string_field(hash, "context")?,
             definition: optional_string_field(hash, "definition")?,
             number: optional_string_field(hash, "number")?,
+            target: optional_string_field(hash, "target")?,
             children: Vec::new(),
         }),
     };
@@ -331,6 +334,7 @@ fn element_from_hash(ruby: &Ruby, hash: RHash) -> Result<Element, Error> {
         context: optional_string_field(hash, "context")?,
         definition: optional_string_field(hash, "definition")?,
         number: optional_string_field(hash, "number")?,
+        target: optional_string_field(hash, "target")?,
         children: parsed,
     })
 }

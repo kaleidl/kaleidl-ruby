@@ -4,15 +4,16 @@ module Kaleidl
   class ContentElement
     include Enumerable
 
-    attr_accessor :id, :type, :context, :definition, :number, :children
+    attr_accessor :id, :type, :context, :definition, :number, :target, :children
 
     def initialize(type:, id: "", context: nil, label_context: nil,
-                   definition: nil, number: nil, children: [])
+                   definition: nil, number: nil, target: nil, children: [])
       @id = id.to_s
       @type = type.to_s
       @context = context.nil? ? label_context : context
       @definition = definition
       @number = number
+      @target = target
       @children = Array(children)
     end
 
