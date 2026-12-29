@@ -6,7 +6,7 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ### Added
 
-- Precono adoption (Precono P4, kaleidl/kaleidl-ruby#114): the `precono`
+- Precono adoption (Precono P4, kaleidl/kaleidl#114): the `precono`
   (~> 0.1) runtime dependency; the `kaleidl` profile fragment
   (`lib/kaleidl/diagnostics/profile.json`) declaring the lint and CLI
   codes, the `kaleidl.instance` / `kaleidl.path` extensions and the
