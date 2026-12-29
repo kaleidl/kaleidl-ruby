@@ -28,12 +28,11 @@ x86_64) — no Rust toolchain needed. On an unsupported platform the source
 gem compiles the extension at install time.
 
 Ruby 3.2 through 4.1 are supported. Every Ruby 4.1 binary is built against
-Ruby 4.1.0 final, through the rake-compiler-dock 1.13.0 cross rubies. On
-Windows, Ruby 4.1 made `rb_len_t` 64-bit, which magnus 0.9.4 cannot
-compile against (it casts lengths to 32-bit `c_long` there); the gem
-therefore builds against a vendored magnus carrying the length-type
-patch (`ext/kaleidl/vendor/magnus`) until an upstream magnus release
-does (kaleidl/kaleidl-ruby#95).
+Ruby 4.1.0 final, through the rake-compiler-dock 1.13.0 cross rubies.
+Windows Ruby 4.1 made `rb_len_t` 64-bit, which magnus 0.9.4 could not
+compile against (it cast lengths to 32-bit `c_long` there); the extension
+builds against magnus 0.9.5, which uses `rb_len_t` on Ruby 4.1
+(kaleidl/kaleidl-ruby#95).
 
 ## Usage
 

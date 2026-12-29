@@ -113,8 +113,8 @@ jobs:
       # ABI version of binary"). Move it to the stable 1.13.0 image, which
       # carries the Ruby 4.1.0 final cross rubies (ABI 8, the 64-bit
       # rb_len_t on Windows); every platform's 4.1 binary is built against
-      # Ruby 4.1.0 final. Windows compiles through the vendored magnus
-      # carrying the rb_len_t patch (kaleidl/kaleidl-ruby#95).
+      # Ruby 4.1.0 final. magnus 0.9.5 casts lengths as rb_len_t on Ruby
+      # 4.1 (kaleidl/kaleidl-ruby#95).
       - name: Build the dock image
         env:
           PLATFORM: ${{ matrix.ruby-platform }}
