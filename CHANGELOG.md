@@ -10,6 +10,9 @@ All notable changes to the `kaleidl` gem are documented here.
   carries the Windows Ruby 4.1 64-bit `rb_len_t` fix; the vendored
   magnus 0.9.4 patch and its `[patch.crates-io]` entry are removed
   (kaleidl/kaleidl-ruby#95).
+- Vectors synced to kaleidl-testsuite v0.1.10 (the LML modules,
+  collection cross-references and label manifest tranche); CI pins
+  `TESTSUITE_REF` v0.1.10.
 
 ## [0.1.37] - 2026-12-29
 
