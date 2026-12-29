@@ -9,6 +9,9 @@ module Kaleidl
   # Per-Ractor storage for the default Context.
   autoload :RactorSupport, "kaleidl/ractor_support"
 
+  # Precono integration: profile fragment, diagnostics and channel logging.
+  autoload :Diagnostics, "kaleidl/diagnostics"
+
   # The operating state of a run: the sequence registry and the engine
   # builder. {Kaleidl.context} keeps the calling Ractor's default.
   autoload :Context, "kaleidl/context"
@@ -119,6 +122,23 @@ module Kaleidl
       Native.lint(profile)
     end
 
+    # The lint findings of {#lint} as Precono::Diagnostic values, one per
+    # finding: the finding code maps to a KALEIDL_* profile code, and the
+    # finding's instance is carried as the kaleidl.instance metadata.
+    def lint_diagnostics(profile)
+      Diagnostics.lint_diagnostics(lint(profile))
+    end
+
+    # Precono provider API: the frozen kaleidl profile fragment and its
+    # declared channels. A host aggregates them into a Precono::Registry.
+    def precono_profile
+      Diagnostics.profile
+    end
+
+    def precono_channels
+      Diagnostics.channels
+    end
+
     # Evaluates a sequence model at a 1-based +position+; +sequence+ is
     # a sequence name (resolved through +lookup+, the context's
     # registered specs, then the builtin MN 112 registry) or a spec
@@ -146,6 +166,7 @@ module Kaleidl
       VERSION
       [RactorSupport, Context, ContentElement, Instance, Profile, Label,
        Engine].each(&:name)
+      Diagnostics.warm!
       self
     end
   end

@@ -211,7 +211,10 @@ module KaleidlAsciidoctor
     def process(document)
       profile_path = document.attr("kaleidl-profile")
       if profile_path.nil? || profile_path.empty?
-        warn "kaleidl: no `kaleidl-profile` document attribute; numbering left to Asciidoctor"
+        Kaleidl::Diagnostics.warn(
+          code: "KALEIDL_NO_PROFILE_ATTRIBUTE",
+          message: "kaleidl: no `kaleidl-profile` document attribute; numbering left to Asciidoctor",
+        )
         return document
       end
       path = File.expand_path(profile_path, document.base_dir)
