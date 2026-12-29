@@ -2,6 +2,23 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.37] - 2026-12-29
+
+### Added
+
+- Precono adoption (Precono P4, kaleidl/kaleidl-ruby#114): the `precono`
+  (~> 0.1) runtime dependency; the `kaleidl` profile fragment
+  (`lib/kaleidl/diagnostics/profile.json`) declaring the lint and CLI
+  codes, the `kaleidl.instance` / `kaleidl.path` extensions and the
+  `kaleidl.profile` channel; `Kaleidl::Diagnostics` — a per-Ractor
+  diagnostic sink (default `StderrHandler`, host-configurable), a
+  per-Ractor `ChannelLogger` (default `NullHandler`) and the
+  `Kaleidl.precono_profile` / `Kaleidl.precono_channels` provider API.
+  CLI and Asciidoctor warnings emit `Precono::Diagnostic` values;
+  `Kaleidl.lint_diagnostics(profile)` returns one diagnostic per lint
+  finding; profile loading emits telemetry on the `kaleidl.profile`
+  channel; `warm!` resolves the Precono classes for worker Ractors.
+
 ## [0.1.36] - 2026-12-28
 
 ### Added
