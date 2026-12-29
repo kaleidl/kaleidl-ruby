@@ -74,10 +74,16 @@ module Kaleidl
       else raise Failure.new("unknown command #{command.inspect} (see `kaleidl help`)", 2)
       end
     rescue Failure => e
-      warn "kaleidl: #{e.message}"
+      Kaleidl::Diagnostics.emit(
+        code: "KALEIDL_CLI_ERROR", severity: "error",
+        message: "kaleidl: #{e.message}",
+      )
       e.status
     rescue Kaleidl::Error, OptionParser::ParseError, JSON::ParserError, Errno::ENOENT => e
-      warn "kaleidl: #{e.message}"
+      Kaleidl::Diagnostics.emit(
+        code: "KALEIDL_CLI_ERROR", severity: "error",
+        message: "kaleidl: #{e.message}",
+      )
       1
     end
 
@@ -325,7 +331,11 @@ module Kaleidl
         profile = Kaleidl.load_profile(path)
         $stdout.puts "ok\t#{path}\t#{profile.instances.size} instances"
       rescue Kaleidl::Error => e
-        warn "kaleidl: #{path}: #{e.message}"
+        Kaleidl::Diagnostics.emit(
+          code: "KALEIDL_PROFILE_INVALID", severity: "error",
+          message: "kaleidl: #{path}: #{e.message}",
+          metadata: { "kaleidl.path" => path.to_s },
+        )
         status = 1
       end
       status

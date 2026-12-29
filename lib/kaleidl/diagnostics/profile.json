@@ -1,0 +1,78 @@
+{
+  "profile": "kaleidl",
+  "profile_version": "0.1.0",
+  "schema_version": "0.1.0",
+  "source": "kaleidl",
+  "description": "Kaleidl — the MN 112 (LADL) labeling engine: LADL profile loading, linting and labeling of content trees.",
+  "code_prefixes": ["KALEIDL_"],
+  "codes": {
+    "KALEIDL_UNREACHABLE_INSTANCE": {
+      "source": "kaleidl",
+      "default_severity": "warning",
+      "summary": "A profile instance is not reachable from the label style.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
+    "KALEIDL_CONTEXT_WITHOUT_LABELLER": {
+      "source": "kaleidl",
+      "default_severity": "warning",
+      "summary": "A label context has no labeller.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
+    "KALEIDL_LABELLER_WITHOUT_TEMPLATE": {
+      "source": "kaleidl",
+      "default_severity": "warning",
+      "summary": "A labeller has no label template.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
+    "KALEIDL_DUPLICATE_LABELLER_ID": {
+      "source": "kaleidl",
+      "default_severity": "warning",
+      "summary": "More than one labeller shares the same model id.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
+    "KALEIDL_SEQUENCE_SHADOWS_BUILTIN": {
+      "source": "kaleidl",
+      "default_severity": "warning",
+      "summary": "A profile sequence shadows a built-in MN 112 sequence.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
+    "KALEIDL_NO_PROFILE_ATTRIBUTE": {
+      "source": "kaleidl",
+      "default_severity": "warning",
+      "summary": "The Asciidoctor document names no kaleidl-profile attribute; numbering is left to Asciidoctor.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
+    "KALEIDL_PROFILE_INVALID": {
+      "source": "kaleidl",
+      "default_severity": "error",
+      "summary": "A profile could not be loaded or validated.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
+    "KALEIDL_CLI_ERROR": {
+      "source": "kaleidl",
+      "default_severity": "error",
+      "summary": "The kaleidl command line rejected the request.",
+      "doc_url": "https://www.precono.org/docs/"
+    }
+  },
+  "extensions": {
+    "kaleidl.instance": {
+      "type": "string",
+      "description": "Profile instance name involved in the diagnostic, e.g. a lint finding's instance.",
+      "applies_to": ["Diagnostic"]
+    },
+    "kaleidl.path": {
+      "type": "string",
+      "description": "Profile file path involved in the diagnostic or event.",
+      "applies_to": ["Diagnostic", "LogEvent"]
+    }
+  },
+  "channels": [
+    {
+      "name": "kaleidl.profile",
+      "level": "info",
+      "source": "kaleidl",
+      "description": "Profile loading and linting telemetry."
+    }
+  ]
+}

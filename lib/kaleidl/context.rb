@@ -64,7 +64,14 @@ module Kaleidl
     # Loads a profile from a file path (`.yaml`/`.yml` parse as YAML,
     # anything else as the LML realization) → {Kaleidl::Profile}.
     def load_profile(path)
-      Native.load_profile(path.to_s)
+      profile = Native.load_profile(path.to_s)
+      Diagnostics.log(
+        "kaleidl.profile",
+        level: "info",
+        message: "Loaded profile",
+        attributes: { "path" => path.to_s, "instances" => profile.instances.size },
+      )
+      profile
     end
 
     # Parses a YAML profile source string → {Kaleidl::Profile}.
