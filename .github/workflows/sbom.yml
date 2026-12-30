@@ -1,0 +1,47 @@
+name: sbom
+
+# CycloneDX SBOM (kaleidl/kaleidl-ruby#144) of the repository's
+# dependency set — the Ruby gems from the resolved Gemfile.lock, the
+# vendored Rust crates, and the workflow actions — generated with Syft
+# on every default-branch push, weekly, and on demand, and uploaded as
+# a workflow artifact.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "30 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cyclonedx:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      # Gemfile.lock is not committed; resolve it so the SBOM lists the
+      # Ruby dependency set a fresh `bundle install` resolves.
+      - name: Resolve the dependency lockfile
+        run: bundle lock
+      - name: Generate the CycloneDX SBOM
+        uses: anchore/sbom-action@v0.24.4
+        with:
+          format: cyclonedx-json
+          output-file: sbom.cdx.json
+          syft-version: v1.57.2
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Upload the SBOM artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          if-no-files-found: error
