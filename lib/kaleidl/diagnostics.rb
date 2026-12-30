@@ -20,6 +20,12 @@ module Kaleidl
   module Diagnostics
     SOURCE = "kaleidl"
 
+    # The classification label kaleidl diagnostics carry (Precono schema
+    # 0.3.0): profile analysis output names instances of the profile under
+    # inspection and may carry host-local profile paths, so it is internal
+    # — not for redistribution by default.
+    CLASSIFICATION = "internal"
+
     PROFILE = Precono::DeepFreeze.call(
       JSON.parse(
         File.read(File.expand_path("diagnostics/profile.json", __dir__)),
@@ -108,7 +114,8 @@ module Kaleidl
       # ---- Emit ----------------------------------------------------------
 
       # Build a validated Precono::Diagnostic for a code declared by the
-      # kaleidl profile.
+      # kaleidl profile. Diagnostics carry the library's classification
+      # (internal) unless a caller passes its own.
       def diagnostic(code:, message:, **options)
         entry = code_entry(code)
         Precono::Diagnostic.new(
@@ -117,6 +124,7 @@ module Kaleidl
             entry["default_severity"] || "warning",
           message: message,
           source: SOURCE,
+          classification: options.delete(:classification) || CLASSIFICATION,
           **options,
         )
       end
@@ -137,7 +145,9 @@ module Kaleidl
       # Build Precono::Diagnostic values for the profile lint findings of
       # {Kaleidl.lint}: each finding's code maps to a KALEIDL_* profile code,
       # its severity is the finding's severity and its instance is carried as
-      # the kaleidl.instance metadata extension.
+      # the kaleidl.instance metadata extension. An unreachable_instance
+      # finding carries a Precono fix — a safe deletion whose abstract
+      # Location names the instance by symbol.
       def lint_diagnostics(findings)
         Array(findings).map do |finding|
           instance = finding["instance"]
@@ -147,6 +157,7 @@ module Kaleidl
             severity: finding["severity"],
             message: finding["message"],
             metadata: metadata,
+            fix: fix_for(finding),
           )
         end
       end
@@ -168,13 +179,32 @@ module Kaleidl
       # Resolve the Precono classes this module uses so a non-main Ractor on
       # Ruby < 3.4 never has to require or autoload them.
       def warm!
-        [Precono::Diagnostic, Precono::LogEvent, Precono::Validator].each(&:name)
+        [Precono::Diagnostic, Precono::Location, Precono::LogEvent,
+         Precono::Validator].each(&:name)
         handler
         channel_logger
         self
       end
 
       private
+
+      # The precono fix for a lint finding: an unreachable instance can be
+      # deleted safely, and the edit is anchored at an abstract Location
+      # naming the instance by symbol. nil when no machine-applicable
+      # remedy exists.
+      def fix_for(finding)
+        return nil unless finding["code"] == "unreachable_instance"
+
+        instance = finding["instance"]
+        return nil if instance.nil?
+
+        location = Precono::Location.new(symbol: instance.to_s)
+        {
+          "applicability" => "safe",
+          "rationale" => "Delete unreachable instance #{instance.to_s.inspect} from the profile.",
+          "edits" => [{ "location" => location.to_h }],
+        }
+      end
 
       def code_entry(code)
         entry = PROFILE["codes"][code]

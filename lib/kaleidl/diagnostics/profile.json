@@ -1,7 +1,7 @@
 {
   "profile": "kaleidl",
   "profile_version": "0.1.0",
-  "schema_version": "0.1.0",
+  "schema_version": "0.3.0",
   "source": "kaleidl",
   "description": "Kaleidl — the MN 112 (LADL) labeling engine: LADL profile loading, linting and labeling of content trees.",
   "code_prefixes": ["KALEIDL_"],
@@ -59,12 +59,14 @@
     "kaleidl.instance": {
       "type": "string",
       "description": "Profile instance name involved in the diagnostic, e.g. a lint finding's instance.",
-      "applies_to": ["Diagnostic"]
+      "applies_to": ["Diagnostic"],
+      "classification": "public"
     },
     "kaleidl.path": {
       "type": "string",
       "description": "Profile file path involved in the diagnostic or event.",
-      "applies_to": ["Diagnostic", "LogEvent"]
+      "applies_to": ["Diagnostic", "LogEvent"],
+      "classification": "internal"
     }
   },
   "channels": [
@@ -72,7 +74,8 @@
       "name": "kaleidl.profile",
       "level": "info",
       "source": "kaleidl",
-      "description": "Profile loading and linting telemetry."
+      "description": "Profile loading and linting telemetry.",
+      "classification": "internal"
     }
   ]
 }

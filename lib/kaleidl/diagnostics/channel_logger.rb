@@ -45,7 +45,7 @@ module Kaleidl
         return nil if rank < LEVELS.index(definition["level"])
         return nil if @handler.equal?(NullHandler.instance)
 
-        emit(channel, level, message, attributes, correlation_id)
+        emit(channel, definition, level, message, attributes, correlation_id)
       end
 
       private
@@ -56,7 +56,7 @@ module Kaleidl
         end
       end
 
-      def emit(channel, level, message, attributes, correlation_id)
+      def emit(channel, definition, level, message, attributes, correlation_id)
         event = Precono::LogEvent.new(
           timestamp: Time.now.utc.iso8601,
           channel: channel,
@@ -64,6 +64,7 @@ module Kaleidl
           message: message,
           attributes: attributes,
           correlation_id: correlation_id,
+          classification: definition["classification"],
         )
         @handler.emit_log_event(event)
         event
