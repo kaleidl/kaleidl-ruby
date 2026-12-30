@@ -30,13 +30,14 @@ module Kaleidl
             print the canonical LML realization of a profile
         validate PROFILE...
             load each profile; the first failure exits 1
-        lint [--format text|json] PROFILE...
+        lint [--format text|json] [--sarif] PROFILE...
             the profile lint: instances no path from the style reaches,
             contexts no labeller labels in, labellers without a template,
             duplicate labeller ids, sequences shadowing a built-in; one
             finding per line (path, severity, code, instance, message)
             with --format text, a {path: [findings]} JSON object with
-            --format json; exits 1 on any "error" finding
+            --format json, or SARIF 2.1.0 JSON with --sarif (Precono.to_sarif);
+            exits 1 on any "error" finding
         version
             the gem version and the engine (core) version
 
@@ -342,17 +343,25 @@ module Kaleidl
     end
 
     # `kaleidl lint`: the profile lint — every finding per profile; exit
-    # 1 when any finding is an error.
+    # 1 when any finding is an error. `--sarif` emits the findings as
+    # Precono.to_sarif SARIF 2.1.0 JSON.
     def lint(argv)
       format = "text"
       OptionParser.new do |opts|
-        opts.banner = "usage: kaleidl lint [--format text|json] PROFILE..."
+        opts.banner = "usage: kaleidl lint [--format text|json] [--sarif] PROFILE..."
         opts.on("--format FORMAT", %w[text json], "text (default) or json") { |v| format = v }
+        opts.on("--sarif", "print SARIF 2.1.0 JSON (Precono.to_sarif)") { format = "sarif" }
       end.parse!(argv)
-      raise Failure.new("usage: kaleidl lint [--format text|json] PROFILE...", 2) if argv.empty?
+      raise Failure.new("usage: kaleidl lint [--format text|json] [--sarif] PROFILE...", 2) if argv.empty?
 
-      findings = argv.to_h { |path| [path, Kaleidl.lint(Kaleidl.load_profile(path))] }
-      if format == "json"
+      profiles = argv.to_h { |path| [path, Kaleidl.load_profile(path)] }
+      findings = profiles.transform_values { |profile| Kaleidl.lint(profile) }
+      if format == "sarif"
+        diagnostics = Kaleidl::Diagnostics.lint_diagnostics(
+          findings.values.flatten(1)
+        )
+        $stdout.puts JSON.generate(Precono.to_sarif(diagnostics))
+      elsif format == "json"
         $stdout.puts JSON.generate(findings)
       else
         findings.each do |path, list|

@@ -364,6 +364,29 @@ RSpec.describe Kaleidl::CLI do
         .to eq(["sequence_shadows_builtin"])
     end
 
+    it "emits SARIF 2.1.0 JSON with --sarif and exits 1 on an error finding" do
+      status, output, = run_cli("lint", smelly, "--sarif")
+      expect(status).to eq(1)
+      sarif = JSON.parse(output)
+      run = sarif["runs"].first
+      expect(sarif["version"]).to eq("2.1.0")
+      expect(run["results"].length).to eq(Kaleidl.lint(Kaleidl.load_profile(smelly)).length)
+      expect(run["results"].map { |result| result["ruleId"] })
+        .to include("KALEIDL_LABELLER_WITHOUT_TEMPLATE", "KALEIDL_UNREACHABLE_INSTANCE")
+      expect(run["results"].map { |result| result["level"] })
+        .to include("error", "warning")
+    end
+
+    it "emits an empty SARIF run with --sarif and exits 0 when only warnings are found" do
+      status, output, = run_cli("lint", File.join(VECTORS, "profiles", "vocab-label-style.yaml"), "--sarif")
+      expect(status).to eq(0)
+      sarif = JSON.parse(output)
+      expect(sarif["version"]).to eq("2.1.0")
+      expect(sarif["runs"].first["results"].length).to eq(2)
+      expect(sarif["runs"].first["results"].map { |result| result["ruleId"] }.uniq)
+        .to eq(["KALEIDL_CONTEXT_WITHOUT_LABELLER"])
+    end
+
     it "is a usage error without a profile" do
       status, _, err = run_cli("lint")
       expect(status).to eq(2)

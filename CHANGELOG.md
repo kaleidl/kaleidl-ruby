@@ -2,6 +2,22 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Precono 0.1.2 (schema 0.3.0) classification, fixes and SARIF
+  (kaleidl/kaleidl-ruby#143): the `kaleidl` profile fragment targets
+  schema 0.3.0 and declares `classification` on the `kaleidl.profile`
+  channel (`internal`) and the `kaleidl.instance` (`public`) /
+  `kaleidl.path` (`internal`) extensions; `Kaleidl::Diagnostics`
+  diagnostics carry the `internal` classification and an
+  `unreachable_instance` lint finding carries a machine-applicable
+  `fix` — a safe deletion whose abstract `Precono::Location` names the
+  instance by `symbol`; channel events carry the channel's declared
+  classification; `kaleidl lint --sarif` prints the lint findings as
+  `Precono.to_sarif` SARIF 2.1.0 JSON.
+
 ## [0.1.38] - 2026-12-29
 
 ### Changed

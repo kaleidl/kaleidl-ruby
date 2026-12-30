@@ -112,9 +112,14 @@ without a template (`labeller_without_template`, an error), duplicate
 labeller ids (`duplicate_labeller_id`) and sequences shadowing a built-in
 (`sequence_shadows_builtin`), most severe first. Each finding names the
 instance it is about and a message; `--format json` prints a
-`{path: [findings]}` object; an `error` finding exits 1.
+`{path: [findings]}` object; `--sarif` prints the findings as SARIF
+2.1.0 JSON (`Precono.to_sarif`); an `error` finding exits 1.
 `Kaleidl.lint(profile)` / `Profile#lint` return the findings as an array
-of hashes.
+of hashes, and `Kaleidl.lint_diagnostics(profile)` returns them as
+`Precono::Diagnostic` values — classified `internal`, with the finding's
+instance as the `kaleidl.instance` metadata and, for
+`unreachable_instance`, a safe `fix` that deletes the instance at an
+abstract `Location` naming it by `symbol`.
 
 `verify` audits a document's numbering as rendered: it re-labels the
 tree with the profile and compares the labels the document carries —
