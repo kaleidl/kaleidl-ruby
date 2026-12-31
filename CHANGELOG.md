@@ -2,6 +2,14 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- Vectors synced to kaleidl-testsuite v0.1.12 (the Metanorma flavor
+  profile corpus: 36 real flavor profiles with probe trees and expected
+  maps); CI pins `TESTSUITE_REF` v0.1.12.
+
 ## [0.1.40] - 2026-12-31
 
 ### Added
