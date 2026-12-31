@@ -82,6 +82,8 @@ kaleidl label iso_iec_label_style.yaml document.json     # labels keyed by eleme
 kaleidl label iso_iec_label_style.yaml document.json --format text
 kaleidl label iso_iec_label_style.yaml document.json --format manifest  # every label's provenance
 kaleidl label vocab-label-style.yaml vocab-tree.json --catalog labels-fr.json
+kaleidl label-report anchors_label_style.lml label-report-tree.json  # rendered labels + anchors + errors (JSON)
+kaleidl label-report anchors_label_style.lml label-report-tree.json --format text
 kaleidl compile iso_iec_label_style.lml iso.kaleidl.json   # the cache form, no grammar to load
 kaleidl label --compiled iso.kaleidl.json document.json    # identical labels, faster load
 kaleidl verify iso_iec_label_style.yaml document.json --labels rendered.json  # audit rendered labels; exit 1 on drift
@@ -135,6 +137,23 @@ order, so a label can be read as the outcome of its labeller; `--catalog`
 takes a host label catalog (MN 112 label catalog messages). Errors
 print to stderr with the typed error's message and exit 1; usage errors
 exit 2.
+
+`label-report [--catalog FILE] [--compiled] [--format json|text]
+PROFILE DOCUMENT` is the error-tolerant `kaleidl label`: it never fails
+the whole run on a per-element error. `--format json` (the default)
+prints the conformance report shape, as pretty JSON with a trailing
+newline — `{labels, anchors, errors}`: the rendered labels keyed by
+element id in document order (`{assignment, reference}`), their anchors
+keyed by element id in document order, and the errors in document/plan
+order (`{element, code, message}`, `element` null when the element has
+no id or the failure is the run's planning). `--format text` prints one
+`label<TAB>id<TAB>assignment<TAB>reference<TAB>anchor` line (empty
+anchor cell when none) per labeled element, then one
+`error<TAB>element<TAB>code<TAB>message` line per error (empty element
+cell when unnamed). The command exits 0 even when `errors` is non-empty —
+the report is the result; profile and document load failures exit 1 and
+usage errors exit 2, as for `label`. `--catalog` and `--compiled` work as
+for `label`.
 
 `diff OLD_PROFILE NEW_PROFILE DOCUMENT` labels the document under both
 profiles and reports every differing field per element id — `assignment`,
@@ -228,6 +247,18 @@ same result as `label` when no errors occur.
 maps a failure onto its `KALEIDL_*` Precono diagnostic with the
 `kaleidl.element` extension attribute; `LabelReport#diagnostics` does
 the same for every error.
+
+The label manifest is the provenance behind each label: `Label#manifest`
+is the string-keyed record `{assignment, reference, hierarchical,
+sequence_value, position, labeller_id, anchor}` (optional members null
+when absent); `Engine#manifest` and `LabelReport#result.manifest` are
+the same records keyed by element id in document order (elements
+without a non-empty id are omitted; a repeated id keeps its first
+position and takes the last label), and `#manifest_json` prints them as
+pretty JSON with a trailing newline — the same bytes the core's
+`manifest_json` and the testsuite's manifest expectations carry. All
+manifest values are frozen and Ractor-shareable; before any run the
+manifest is empty (`{}` / `"{}\n"`).
 
 ## Compiled profiles
 
@@ -373,6 +404,7 @@ into this native runtime from 0.1.23. The module loaders, `Profile` and
 | `engine.result.labels_by_element_id` | `engine.labels_by_element_id` (alias `labels`) |
 | `engine.result.anchors_by_element_id` | `engine.anchors_by_element_id` |
 | `engine.result` | `engine.labels_by_element_id` / `engine.anchors_by_element_id`; `Engine#label_report` returns a `LabelReport` whose `result` is a `Result` |
+| `engine.result.manifest` / `manifest_json` | `engine.manifest` / `engine.manifest_json` (or `report.result.manifest` / `manifest_json`) |
 | `Kaleidl::Runtime::LabelReport` / `LabelError` | `Kaleidl::LabelReport` / `Kaleidl::LabelError` |
 | `Kaleidl::Runtime::Resolver` / `Result` | not exposed; `Engine#label` returns the element-id → `Label` map |
 | typed models (`Kaleidl::LabelStyle`, `Labeller`, …) | `Kaleidl::Instance` (`name`, `type`, `properties`) with `ref` / `refs` |
