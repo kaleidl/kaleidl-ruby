@@ -6,6 +6,30 @@
   "description": "Kaleidl — the MN 112 (LADL) labeling engine: LADL profile loading, linting and labeling of content trees.",
   "code_prefixes": ["KALEIDL_"],
   "codes": {
+    "KALEIDL_ERROR": {
+      "source": "kaleidl",
+      "default_severity": "error",
+      "summary": "A Kaleidl failure that is not otherwise classified.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
+    "KALEIDL_PARSE_ERROR": {
+      "source": "kaleidl",
+      "default_severity": "error",
+      "summary": "A profile document could not be parsed.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
+    "KALEIDL_RESOLUTION_ERROR": {
+      "source": "kaleidl",
+      "default_severity": "error",
+      "summary": "A profile references an instance that is not declared.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
+    "KALEIDL_SEQUENCE_EXHAUSTED": {
+      "source": "kaleidl",
+      "default_severity": "error",
+      "summary": "A sequence cannot produce the requested position.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
     "KALEIDL_UNREACHABLE_INSTANCE": {
       "source": "kaleidl",
       "default_severity": "warning",
@@ -36,6 +60,30 @@
       "summary": "A profile sequence shadows a built-in MN 112 sequence.",
       "doc_url": "https://www.precono.org/docs/"
     },
+    "KALEIDL_MISSING_ELEMENT_ID": {
+      "source": "kaleidl",
+      "default_severity": "warning",
+      "summary": "A content element has no id.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
+    "KALEIDL_DUPLICATE_ELEMENT_ID": {
+      "source": "kaleidl",
+      "default_severity": "error",
+      "summary": "More than one content element shares the same id.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
+    "KALEIDL_SELF_TARGET": {
+      "source": "kaleidl",
+      "default_severity": "error",
+      "summary": "A content element targets itself.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
+    "KALEIDL_DANGLING_TARGET": {
+      "source": "kaleidl",
+      "default_severity": "error",
+      "summary": "A content element targets an unknown element id.",
+      "doc_url": "https://www.precono.org/docs/"
+    },
     "KALEIDL_NO_PROFILE_ATTRIBUTE": {
       "source": "kaleidl",
       "default_severity": "warning",
@@ -59,6 +107,12 @@
     "kaleidl.instance": {
       "type": "string",
       "description": "Profile instance name involved in the diagnostic, e.g. a lint finding's instance.",
+      "applies_to": ["Diagnostic"],
+      "classification": "public"
+    },
+    "kaleidl.element": {
+      "type": "string",
+      "description": "Content element id involved in the diagnostic, e.g. a document lint finding's element or a label error's element.",
       "applies_to": ["Diagnostic"],
       "classification": "public"
     },

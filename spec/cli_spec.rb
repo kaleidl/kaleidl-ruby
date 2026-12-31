@@ -81,7 +81,7 @@ RSpec.describe Kaleidl::CLI do
       root = JSON.parse(File.read(document))["root"]
       expect(manifest.keys).to eq(document_ids(root).select { |id| expected.key?(id) })
       manifest.each do |id, entry|
-        expect(entry.keys).to eq(%w[assignment reference hierarchical sequence_value position labeller_id])
+        expect(entry.keys).to eq(%w[assignment reference hierarchical sequence_value position labeller_id anchor])
         expect(entry["assignment"]).to eq(expected[id]["assignment"])
         expect(entry["reference"]).to eq(expected[id]["reference"])
       end
@@ -391,6 +391,366 @@ RSpec.describe Kaleidl::CLI do
       status, _, err = run_cli("lint")
       expect(status).to eq(2)
       expect(err).to include("usage: kaleidl lint")
+    end
+  end
+
+  describe "diff" do
+    let(:diff_old) do
+      <<~YAML
+        schema: mn112/1
+        instances:
+        - name: DocContext
+          type: LabelContext
+          properties: { name: document }
+        - name: ClauseLabeller
+          type: Labeller
+          properties:
+            id: clause_labeller
+            context: {ref: DocContext}
+            type: clause
+            sequence: {ref: DecimalNumericSequence}
+            template: [ref: ClauseTemplate]
+            global_template: [ref: ClauseGlobalTemplate]
+            anchor: "a-%h"
+        - name: NoteLabeller
+          type: Labeller
+          properties:
+            id: note_labeller
+            context: {ref: DocContext}
+            type: note
+            template: [ref: NoteTemplate]
+            anchor: "old-note"
+        - name: ClauseTemplate
+          type: LabelTemplate
+          properties: { pattern: "%n" }
+        - name: ClauseGlobalTemplate
+          type: LabelTemplate
+          properties: { pattern: "Clause %n" }
+        - name: NoteTemplate
+          type: LabelTemplate
+          properties: { pattern: "NOTE" }
+      YAML
+    end
+
+    let(:diff_new) do
+      <<~YAML
+        schema: mn112/1
+        instances:
+        - name: DocContext
+          type: LabelContext
+          properties: { name: document }
+        - name: ClauseLabeller
+          type: Labeller
+          properties:
+            id: clause_labeller
+            context: {ref: DocContext}
+            type: clause
+            sequence: {ref: AlphaUpperNumericSequence}
+            template: [ref: ClauseTemplate]
+            global_template: [ref: ClauseGlobalTemplate]
+            anchor: "b-%h"
+        - name: FigureLabeller
+          type: Labeller
+          properties:
+            id: fig_labeller
+            context: {ref: DocContext}
+            type: figure
+            sequence: {ref: DecimalNumericSequence}
+            template: [ref: ClauseTemplate]
+            global_template: [ref: FigureGlobalTemplate]
+            anchor: "b-fig"
+        - name: ClauseTemplate
+          type: LabelTemplate
+          properties: { pattern: "%n" }
+        - name: ClauseGlobalTemplate
+          type: LabelTemplate
+          properties: { pattern: "Section %n" }
+        - name: FigureGlobalTemplate
+          type: LabelTemplate
+          properties: { pattern: "Figure %n" }
+      YAML
+    end
+
+    let(:diff_document) do
+      {
+        "root" => {
+          "type" => "document", "id" => "doc", "context" => "DocContext",
+          "children" => [
+            { "type" => "clause", "id" => "c1" },
+            { "type" => "note", "id" => "n1" },
+            { "type" => "figure", "id" => "f1" },
+            { "type" => "clause", "id" => "c2" }
+          ]
+        }
+      }
+    end
+
+    it "reports every differing field in document then old-only order, as JSON" do
+      old_file = file_with(diff_old, ".yaml")
+      new_file = file_with(diff_new, ".yaml")
+      doc_file = file_with(diff_document, ".json")
+
+      status, output, = run_cli("diff", old_file, new_file, doc_file, "--format", "json")
+
+      expect(status).to eq(0)
+      changes = JSON.parse(output)["changes"]
+      expect(changes.map { |change| [change["element"], change["field"]] }).to eq([
+        %w[c1 assignment], %w[c1 reference], %w[c1 hierarchical], %w[c1 anchor],
+        %w[f1 assignment], %w[f1 reference], %w[f1 hierarchical], %w[f1 anchor],
+        %w[c2 assignment], %w[c2 reference], %w[c2 hierarchical], %w[c2 anchor],
+        %w[n1 assignment], %w[n1 reference], %w[n1 anchor]
+      ])
+      expect(changes[0]).to eq(
+        "element" => "c1", "field" => "assignment", "old" => "1", "new" => "A"
+      )
+      expect(changes[1]).to eq(
+        "element" => "c1", "field" => "reference", "old" => "Clause 1", "new" => "Section A"
+      )
+      expect(changes[2]).to eq(
+        "element" => "c1", "field" => "hierarchical", "old" => "1", "new" => "A"
+      )
+      expect(changes[3]).to eq(
+        "element" => "c1", "field" => "anchor", "old" => "a-1", "new" => "b-A"
+      )
+      # f1 is labeled only under the new profile: null on the old side.
+      expect(changes[4]).to eq(
+        "element" => "f1", "field" => "assignment", "old" => nil, "new" => "1"
+      )
+      expect(changes[7]).to eq(
+        "element" => "f1", "field" => "anchor", "old" => nil, "new" => "b-fig"
+      )
+      # n1 is labeled only under the old profile: null on the new side;
+      # its hierarchical is null on both sides, so it does not appear.
+      expect(changes[12]).to eq(
+        "element" => "n1", "field" => "assignment", "old" => "NOTE", "new" => nil
+      )
+      expect(changes[13]).to eq(
+        "element" => "n1", "field" => "reference", "old" => "NOTE", "new" => nil
+      )
+      expect(changes[14]).to eq(
+        "element" => "n1", "field" => "anchor", "old" => "old-note", "new" => nil
+      )
+      # The JSON change objects carry their keys in order.
+      expect(output).to start_with(
+        '{"changes":[{"element":"c1","field":"assignment","old":"1","new":"A"},'
+      )
+    end
+
+    it "prints one tab-separated line per change, empty for null" do
+      old_file = file_with(diff_old, ".yaml")
+      new_file = file_with(diff_new, ".yaml")
+      doc_file = file_with(diff_document, ".json")
+
+      status, output, = run_cli("diff", old_file, new_file, doc_file)
+
+      expect(status).to eq(0)
+      lines = output.lines.map(&:chomp)
+      expect(lines.size).to eq(15)
+      expect(lines[0]).to eq("c1\tassignment\t1\tA")
+      expect(lines[4]).to eq("f1\tassignment\t\t1")
+      expect(lines[12]).to eq("n1\tassignment\tNOTE\t")
+      expect(lines[14]).to eq("n1\tanchor\told-note\t")
+    end
+
+    it "has no changes for a profile against itself" do
+      doc_file = file_with(diff_document, ".json")
+
+      status, output, = run_cli("diff", profile, profile, doc_file, "--format", "json")
+      expect(status).to eq(0)
+      expect(JSON.parse(output)).to eq("changes" => [])
+
+      status, output, = run_cli("diff", profile, profile, doc_file)
+      expect(status).to eq(0)
+      expect(output).to eq("")
+    end
+
+    it "is a usage error without a document" do
+      status, _, err = run_cli("diff", profile, profile)
+      expect(status).to eq(2)
+      expect(err).to include("usage: kaleidl diff")
+    end
+
+    it "rejects an unknown format with exit 1" do
+      doc_file = file_with(diff_document, ".json")
+      status, _, err = run_cli("diff", profile, profile, doc_file, "--format", "yaml")
+      expect(status).to eq(1)
+      expect(err).to include("invalid argument: --format yaml")
+    end
+  end
+
+  describe "lint-document" do
+    let(:document_with_findings) do
+      {
+        "root" => {
+          "type" => "document", "id" => "doc",
+          "children" => [
+            { "type" => "clause", "id" => "loop", "target" => "loop" },
+            { "type" => "clause", "id" => "c1", "target" => "ghost" },
+            { "type" => "note", "id" => "" },
+            { "type" => "clause", "id" => "dup" },
+            { "type" => "note", "id" => "dup" }
+          ]
+        }
+      }
+    end
+
+    it "prints one finding per line with --format text" do
+      path = file_with(document_with_findings, ".json")
+
+      status, output, = run_cli("lint-document", path)
+
+      expect(status).to eq(0)
+      expect(output.lines.map(&:chomp)).to eq([
+        "self_target\terror\tloop\tElement 'loop' targets itself.",
+        "dangling_target\terror\tc1\tElement 'c1' targets unknown element id 'ghost'.",
+        "missing_element_id\twarning\t\tElement of type 'note' has no id.",
+        "duplicate_element_id\terror\tdup\tElement id 'dup' is used by more than one element."
+      ])
+    end
+
+    it "prints the findings as a JSON array with --format json" do
+      path = file_with(document_with_findings, ".json")
+
+      status, output, = run_cli("lint-document", path, "--format", "json")
+
+      expect(status).to eq(0)
+      findings = JSON.parse(output)
+      expect(findings.size).to eq(4)
+      expect(findings[0]).to eq(
+        "code" => "self_target", "severity" => "error",
+        "element" => "loop", "message" => "Element 'loop' targets itself."
+      )
+      expect(findings[2]).to eq(
+        "code" => "missing_element_id", "severity" => "warning",
+        "element" => nil, "message" => "Element of type 'note' has no id."
+      )
+    end
+
+    it "prints SARIF 2.1.0 JSON with --format sarif" do
+      path = file_with(document_with_findings, ".json")
+
+      status, output, = run_cli("lint-document", path, "--format", "sarif")
+
+      expect(status).to eq(0)
+      sarif = JSON.parse(output)
+      expect(sarif["version"]).to eq("2.1.0")
+      expect(sarif.dig("runs", 0, "tool", "driver", "name")).to eq("precono")
+      rule_ids = sarif.dig("runs", 0, "tool", "driver", "rules").map { |rule| rule["id"] }
+      expect(rule_ids).to include(
+        "KALEIDL_SELF_TARGET", "KALEIDL_DANGLING_TARGET",
+        "KALEIDL_MISSING_ELEMENT_ID", "KALEIDL_DUPLICATE_ELEMENT_ID"
+      )
+      results = sarif.dig("runs", 0, "results")
+      expect(results.size).to eq(4)
+      expect(results.map { |result| result["ruleId"] }).to eq([
+        "KALEIDL_SELF_TARGET", "KALEIDL_DANGLING_TARGET",
+        "KALEIDL_MISSING_ELEMENT_ID", "KALEIDL_DUPLICATE_ELEMENT_ID"
+      ])
+    end
+
+    it "prints nothing for a clean document and still exits 0" do
+      status, output, = run_cli("lint-document", document)
+      expect(status).to eq(0)
+      expect(output).to eq("")
+
+      status, output, = run_cli("lint-document", document, "--format", "json")
+      expect(status).to eq(0)
+      expect(JSON.parse(output)).to eq([])
+    end
+
+    it "is a usage error without a document" do
+      status, _, err = run_cli("lint-document")
+      expect(status).to eq(2)
+      expect(err).to include("usage: kaleidl lint-document")
+    end
+  end
+
+  describe "anchors in manifest and verify" do
+    let(:anchor_profile) do
+      file_with(<<~YAML, ".yaml")
+        schema: mn112/1
+        instances:
+        - name: DocContext
+          type: LabelContext
+          properties: { name: document }
+        - name: ClauseLabeller
+          type: Labeller
+          properties:
+            id: clause_labeller
+            context: {ref: DocContext}
+            type: clause
+            sequence: {ref: DecimalNumericSequence}
+            template: [ref: ClauseTemplate]
+            global_template: [ref: ClauseGlobalTemplate]
+            anchor: "clause-%h"
+        - name: ClauseTemplate
+          type: LabelTemplate
+          properties: { pattern: "%n" }
+        - name: ClauseGlobalTemplate
+          type: LabelTemplate
+          properties: { pattern: "Clause %n" }
+      YAML
+    end
+    let(:anchor_document) do
+      file_with({
+        "root" => {
+          "type" => "document", "id" => "doc", "context" => "DocContext",
+          "children" => [
+            { "type" => "clause", "id" => "c1" },
+            { "type" => "clause", "id" => "c2" }
+          ]
+        }
+      }, ".json")
+    end
+
+    it "includes anchor in label --format manifest" do
+      status, output, = run_cli("label", anchor_profile, anchor_document, "--format", "manifest")
+      expect(status).to eq(0)
+      manifest = JSON.parse(output)
+      expect(manifest["c1"]["anchor"]).to eq("clause-1")
+      expect(manifest["c2"]["anchor"]).to eq("clause-2")
+      expect(manifest["c1"]["assignment"]).to eq("1")
+      expect(manifest["c2"]["reference"]).to eq("Clause 2")
+    end
+
+    it "keeps the plain label map to its two forms" do
+      status, output, = run_cli("label", anchor_profile, anchor_document)
+      expect(status).to eq(0)
+      expect(JSON.parse(output)).to eq(
+        "c1" => { "assignment" => "1", "reference" => "Clause 1" },
+        "c2" => { "assignment" => "2", "reference" => "Clause 2" }
+      )
+    end
+
+    it "carries anchor in verify provenance when the profile assigns one" do
+      altered = { "c1" => { "assignment" => "9", "reference" => "Clause 9" } }
+      status, output, = run_cli(
+        "verify", anchor_profile, anchor_document,
+        "--labels", file_with(altered, ".json"), "--format", "json"
+      )
+      expect(status).to eq(1)
+      entry = JSON.parse(output)["drift"].find { |row| row["id"] == "c1" }
+      expect(entry["provenance"]).to include(
+        "hierarchical" => "1", "labeller_id" => "clause_labeller", "anchor" => "clause-1"
+      )
+
+      status, output, = run_cli(
+        "verify", anchor_profile, anchor_document,
+        "--labels", file_with(altered, ".json")
+      )
+      expect(status).to eq(1)
+      expect(output).to include("\tanchor=clause-1\n")
+    end
+
+    it "omits anchor from verify provenance when the profile assigns none" do
+      altered = JSON.parse(JSON.generate(expected))
+      altered["general"]["assignment"] = "1.99"
+      status, output, = run_cli(
+        "verify", profile, document, "--labels", file_with(altered, ".json"), "--format", "json"
+      )
+      expect(status).to eq(1)
+      entry = JSON.parse(output)["drift"].find { |row| row["id"] == "general" }
+      expect(entry["provenance"]).not_to have_key("anchor")
     end
   end
 

@@ -26,6 +26,11 @@ module Kaleidl
     # — not for redistribution by default.
     CLASSIFICATION = "internal"
 
+    # The classification of a diagnostic that names no profile state:
+    # document-lint findings and label errors name content element ids,
+    # which are public document data.
+    PUBLIC_CLASSIFICATION = "public"
+
     PROFILE = Precono::DeepFreeze.call(
       JSON.parse(
         File.read(File.expand_path("diagnostics/profile.json", __dir__)),
@@ -39,6 +44,15 @@ module Kaleidl
       "labeller_without_template" => "KALEIDL_LABELLER_WITHOUT_TEMPLATE",
       "duplicate_labeller_id" => "KALEIDL_DUPLICATE_LABELLER_ID",
       "sequence_shadows_builtin" => "KALEIDL_SEQUENCE_SHADOWS_BUILTIN",
+    }.freeze
+
+    # The document lint check code to the kaleidl profile diagnostic code
+    # (kaleidl/kaleidl-rs#136).
+    DOCUMENT_LINT_CODES = {
+      "missing_element_id" => "KALEIDL_MISSING_ELEMENT_ID",
+      "duplicate_element_id" => "KALEIDL_DUPLICATE_ELEMENT_ID",
+      "self_target" => "KALEIDL_SELF_TARGET",
+      "dangling_target" => "KALEIDL_DANGLING_TARGET",
     }.freeze
 
     class << self
@@ -160,6 +174,52 @@ module Kaleidl
             fix: fix_for(finding),
           )
         end
+      end
+
+      # Build Precono::Diagnostic values for the document-lint findings of
+      # {Kaleidl.lint_document}: each finding's code maps to its KALEIDL_*
+      # profile code, its severity and message are the finding's, and its
+      # element id is carried as the kaleidl.element metadata extension
+      # when present. Findings name content elements, not profile state,
+      # so the diagnostics are public.
+      def document_lint_diagnostics(findings)
+        Array(findings).map { |finding| document_lint_diagnostic(finding) }
+      end
+
+      # The Precono::Diagnostic for one document-lint finding
+      # ({#document_lint_diagnostics}).
+      def document_lint_diagnostic(finding)
+        element = finding.element
+        metadata = element.nil? ? nil : { "kaleidl.element" => element.to_s }
+        diagnostic(
+          code: DOCUMENT_LINT_CODES.fetch(finding.code, "KALEIDL_ERROR"),
+          severity: finding.severity,
+          message: finding.message,
+          metadata: metadata,
+          classification: PUBLIC_CLASSIFICATION,
+        )
+      end
+
+      # The Precono::Diagnostic for one {Kaleidl::LabelError} of a
+      # {Kaleidl::Engine#label_report} run: its code, severity "error",
+      # its message, and the element id carried as the kaleidl.element
+      # metadata extension when the failure names one.
+      def label_error_diagnostic(error)
+        element = error.element
+        metadata = element.nil? ? nil : { "kaleidl.element" => element.to_s }
+        diagnostic(
+          code: error.code,
+          severity: "error",
+          message: error.message.to_s,
+          metadata: metadata,
+          classification: PUBLIC_CLASSIFICATION,
+        )
+      end
+
+      # Build Precono::Diagnostic values for an Array of
+      # {Kaleidl::LabelError}s, in order.
+      def label_error_diagnostics(errors)
+        Array(errors).map { |error| label_error_diagnostic(error) }
       end
 
       # Emit a telemetry event on a declared channel through the current

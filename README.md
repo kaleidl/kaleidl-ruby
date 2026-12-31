@@ -85,6 +85,8 @@ kaleidl label vocab-label-style.yaml vocab-tree.json --catalog labels-fr.json
 kaleidl compile iso_iec_label_style.lml iso.kaleidl.json   # the cache form, no grammar to load
 kaleidl label --compiled iso.kaleidl.json document.json    # identical labels, faster load
 kaleidl verify iso_iec_label_style.yaml document.json --labels rendered.json  # audit rendered labels; exit 1 on drift
+kaleidl diff old.yaml new.yaml document.json               # every differing label field and anchor
+kaleidl lint-document document.json                        # the document lint, without a profile
 kaleidl to-lml iso_iec_label_style.yaml                  # the canonical LML realization
 kaleidl validate iso_iec_label_style.yaml other.yaml     # load each profile; exit 1 on failure
 kaleidl lint iso_iec_label_style.yaml                    # the profile lint; exit 1 on an error finding
@@ -95,15 +97,36 @@ A profile path ending in `.yaml`/`.yml` parses as YAML, anything else as
 LML; with `--compiled` the path is a compiled profile (`kaleidl compile`)
 instead. The document is the testsuite vectors' JSON shape: a `root`
 element (or the bare element) with `id`, `type`, `context`,
-`definition`, `number` and `children`. `label` prints the same
+`definition`, `number`, `target` and `children`. `label` prints the same
 `{assignment, reference}` map `Kaleidl::Engine#label` returns;
 `--format manifest` prints each label's full `Kaleidl::Label` record
 instead — `hierarchical` (the ancestor-chain path), `sequence_value`,
-`position` and `labeller_id` — keyed by element id in document order,
-so a label can be read as the outcome of its labeller; `--catalog`
+`position`, `labeller_id` and `anchor` — keyed by element id in document
+order, so a label can be read as the outcome of its labeller; `--catalog`
 takes a host label catalog (MN 112 label catalog messages). Errors
 print to stderr with the typed error's message and exit 1; usage errors
 exit 2.
+
+`diff OLD_PROFILE NEW_PROFILE DOCUMENT` labels the document under both
+profiles and reports every differing field per element id — `assignment`,
+`reference`, `hierarchical` and `anchor`, in that order, only the fields
+that differ. `--format text` (the default) prints one
+`element<TAB>field<TAB>old<TAB>new` line per change (empty for a side
+that labels no such element); `--format json` prints `{"changes":
+[{"element":…, "field":…, "old":…, "new":…}]}`. Elements follow the new
+profile's document order; ids only the old profile labels follow in the
+old profile's order. The command exits 0.
+
+`lint-document DOCUMENT` lints a content tree without a profile: every
+element's missing id (`missing_element_id`, warning), duplicate id
+(`duplicate_element_id`, error), self target (`self_target`, error) and
+dangling target (`dangling_target`, error), in depth-first pre-order
+with per-element findings in that fixed order. `--format text` (the
+default) prints one `code<TAB>severity<TAB>element<TAB>message` line per
+finding (empty element cell when the finding names none); `--format
+json` prints the array of findings; `--format sarif` prints them as
+SARIF 2.1.0 JSON (`Precono.to_sarif`). Findings do not change the exit
+status.
 
 `lint` reviews a profile before it ships, from the profile alone:
 instances no path from the style reaches (`unreachable_instance`),
@@ -130,9 +153,52 @@ Every differing element is reported as `changed`, `missing` (the
 profile labels it, the document does not) or `unexpected` (the document
 carries a label the profile does not give), with its `id`, the `found`
 and `expected` label and the expected label's provenance (`labeller`,
-`hierarchical`, `sequence_value`, `position`); `--format json` prints
+`hierarchical`, `sequence_value`, `position`, and `anchor` when the
+profile assigns one); `--format json` prints
 `{ok, checked, drift}` instead. Any drift exits 1. `--catalog` and
 `--compiled` work as for `label`.
+
+## Anchors, document lint and error-tolerant labeling
+
+A labeller may declare an optional `anchor` inline template pattern
+(`anchor = "clause-%h"` in LML, `anchor: "clause-%h"` in YAML). It uses
+the same placeholder syntax and renderer as label templates — with
+`%self` bound to the element's rendered local label — and assigns each
+labeled element an anchor. Anchors are unique per document: the first
+occurrence keeps the rendered string and collisions take `-2`, `-3`, …
+in document order. An anchor that renders empty (or a labeller without
+`anchor`) assigns none. Every `Kaleidl::Label` carries `anchor` (also
+in the manifest output), `engine.anchors_by_element_id` is keyed like
+`labels_by_element_id`, and `relabel` recomputes anchors so the
+incremental result equals a fresh label of the edited tree.
+
+`Kaleidl.lint_document(tree)` lints a content tree without a profile —
+`missing_element_id` (warning), `duplicate_element_id`, `self_target`
+and `dangling_target` (errors) in depth-first pre-order, per element in
+that order — returning an array of frozen `Kaleidl::DocumentFinding`
+values (`code`, `severity`, `element` — nil when the finding names none
+— and `message`, readable as attributes or as Symbol/String keys, with
+`#diagnostic`). `Kaleidl.document_lint_diagnostics(findings)` maps them
+to Precono diagnostics — the codes `KALEIDL_MISSING_ELEMENT_ID`,
+`KALEIDL_DUPLICATE_ELEMENT_ID`, `KALEIDL_SELF_TARGET` and
+`KALEIDL_DANGLING_TARGET`, the finding's severity and message, and the
+`kaleidl.element` extension attribute when present; findings name
+content elements, not profile state, so the diagnostics are classified
+`public`.
+
+`Kaleidl::Engine#label_report(tree)` labels without failing the whole
+run on a per-element error and returns a `Kaleidl::LabelReport` with the
+partial `result` — a `Kaleidl::Result` exposing `labels_by_element_id`
+and `anchors_by_element_id` (the report delegates both) — and the
+`errors`, an array of `Kaleidl::LabelError`s (`element`, `code`,
+`message`) in document order. A planning failure yields an empty result
+and one element-less error; otherwise each failing element is omitted
+from the result and rendering continues for the rest, producing the
+same result as `label` when no errors occur.
+`Kaleidl.label_error_diagnostics(errors)` (or `LabelError#diagnostic`)
+maps a failure onto its `KALEIDL_*` Precono diagnostic with the
+`kaleidl.element` extension attribute; `LabelReport#diagnostics` does
+the same for every error.
 
 ## Compiled profiles
 
@@ -276,6 +342,9 @@ into this native runtime from 0.1.23. The module loaders, `Profile` and
 | `Kaleidl::ProfileLoader.load_file(path)` | `Kaleidl.load_profile(path)` |
 | `Kaleidl::Runtime::Engine.new(profile, labels: dict)` | `Kaleidl::Engine.new(profile, labels)` |
 | `engine.result.labels_by_element_id` | `engine.labels_by_element_id` (alias `labels`) |
+| `engine.result.anchors_by_element_id` | `engine.anchors_by_element_id` |
+| `engine.result` | `engine.labels_by_element_id` / `engine.anchors_by_element_id`; `Engine#label_report` returns a `LabelReport` whose `result` is a `Result` |
+| `Kaleidl::Runtime::LabelReport` / `LabelError` | `Kaleidl::LabelReport` / `Kaleidl::LabelError` |
 | `Kaleidl::Runtime::Resolver` / `Result` | not exposed; `Engine#label` returns the element-id → `Label` map |
 | typed models (`Kaleidl::LabelStyle`, `Labeller`, …) | `Kaleidl::Instance` (`name`, `type`, `properties`) with `ref` / `refs` |
 | `profile.style`, typed lookups, `*_names` | same; plus `profile.instances` |
@@ -359,9 +428,10 @@ autoload tree is resolved in the main Ractor at load (`Kaleidl.warm!`), so
 a fresh Ractor runs the public API with no setup or publish step.
 
 Every value the API returns is frozen, Ractor-shareable read-only content:
-a loaded `Profile` with its `Instance` records, a run's labels (the
-`Label` records and the `labels_by_element_id` Hash), the sequence specs
-from `lookup_sequence`, and the `sequence_value` / `to_lml` / `version`
+a loaded `Profile` with its `Instance` records, a run's labels and
+anchors (the `Label` records, the `labels_by_element_id` and
+`anchors_by_element_id` Hashes, a `LabelReport` and its `Result`), the
+sequence specs from `lookup_sequence`, and the `sequence_value` / `to_lml` / `version`
 strings. Load a profile once and hand the same object to every worker —
 no copy, no `make_shareable` step. A `ContentElement` tree (or a Hash
 tree) is a mutable builder: make it shareable before handing it to a
