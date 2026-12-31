@@ -47,6 +47,10 @@ module Kaleidl
   # assigns each element its label.
   autoload :Engine, "kaleidl/engine"
 
+  # The convention profile library: the testsuite's ready-made
+  # convention profiles (`kaleidl profile list`, `kaleidl init`).
+  autoload :Conventions, "kaleidl/conventions"
+
   # The `kaleidl` command line (exe/kaleidl).
   autoload :CLI, "kaleidl/cli"
 

@@ -87,6 +87,10 @@ kaleidl label --compiled iso.kaleidl.json document.json    # identical labels, f
 kaleidl verify iso_iec_label_style.yaml document.json --labels rendered.json  # audit rendered labels; exit 1 on drift
 kaleidl diff old.yaml new.yaml document.json               # every differing label field and anchor
 kaleidl lint-document document.json                        # the document lint, without a profile
+kaleidl profile list                                      # the convention profile library (id, title, description)
+kaleidl profile list --json                               # the catalogue as a JSON array of {id, title, description}
+kaleidl init ietf-rfc                                     # write a convention's LML source to stdout
+kaleidl init legal --format yaml --out legal.yaml         # the YAML realization, to a file
 kaleidl to-lml iso_iec_label_style.yaml                  # the canonical LML realization
 kaleidl validate iso_iec_label_style.yaml other.yaml     # load each profile; exit 1 on failure
 kaleidl lint iso_iec_label_style.yaml                    # the profile lint; exit 1 on an error finding
@@ -95,7 +99,19 @@ kaleidl version                                          # gem version and engin
 
 A profile path ending in `.yaml`/`.yml` parses as YAML, anything else as
 LML; with `--compiled` the path is a compiled profile (`kaleidl compile`)
-instead. The document is the testsuite vectors' JSON shape: a `root`
+instead. `profile list` prints the convention profile library — the
+testsuite's `data/conventions.json` (schema `kaleidl-conventions/1`)
+embedded verbatim — in catalogue order: the seven conventions
+`ietf-rfc`, `ieee-sa`, `legal`, `patents`, `academic`, `book` and
+`markdown-docs`, one `<id><TAB><title><TAB><description>` line each
+(`--json` prints a JSON array of `{id, title, description}` entries
+instead). `init CONVENTION` writes the convention's profile source to
+stdout — the LML source by default, or its YAML realization with
+`--format yaml` — or to `FILE` with `--out`; an unknown convention exits
+2 naming the valid ids; the same catalogue is available in Ruby through
+`Kaleidl::Conventions.all` / `.find(id)` / `.ids`.
+
+The document is the testsuite vectors' JSON shape: a `root`
 element (or the bare element) with `id`, `type`, `context`,
 `definition`, `number`, `target` and `children`. `label` prints the same
 `{assignment, reference}` map `Kaleidl::Engine#label` returns;

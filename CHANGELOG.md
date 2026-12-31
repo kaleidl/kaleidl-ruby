@@ -52,6 +52,18 @@ All notable changes to the `kaleidl` gem are documented here.
   README adds an Integrations → Metanorma bullet pointing at it;
   `spec/metanorma_style_spec.rb` pins the example's labels, captions and
   xrefs so it cannot rot.
+- CLI: the convention profile library (kaleidl/kaleidl-ruby#149,
+  kaleidl/kaleidl-testsuite#121) — `kaleidl profile list [--json]`
+  prints the seven embedded conventions (`ietf-rfc`, `ieee-sa`, `legal`,
+  `patents`, `academic`, `book`, `markdown-docs`) as
+  `<id><TAB><title><TAB><description>` lines in catalogue order, or a
+  JSON array of `{id, title, description}` entries with `--json`;
+  `kaleidl init CONVENTION [--format lml|yaml] [--out FILE]` writes the
+  convention's LML source (default) or its YAML realization to stdout,
+  or to FILE with `--out`, and an unknown convention exits 2 naming the
+  valid ids. `Kaleidl::Conventions` loads the catalogue embedded
+  verbatim from the testsuite's `data/conventions.json` (schema
+  `kaleidl-conventions/1`).
 
 ### Changed
 
