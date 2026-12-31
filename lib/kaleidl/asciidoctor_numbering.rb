@@ -20,7 +20,11 @@
 #
 # Maps an Asciidoctor document onto the MN 112 element vocabulary the
 # testsuite vectors use — sections become clauses and subclauses,
-# appendix sections annexes (and their sections annex clauses), a titled
+# appendix sections annexes (and their sections annex clauses), a
+# `[preface]` section unnumbered front matter (an Introduction's
+# subclauses number 0.1, 0.2 through IntroductionContext), a
+# `[bibliography]` section unnumbered back matter with numbered
+# bibliography items, a titled
 # image block a figure, a table a table, an example block an example, a
 # NOTE admonition a note, ordered/unordered list items the profile's
 # list-item types — labels the tree with the profile
@@ -94,30 +98,80 @@ module KaleidlAsciidoctor
       }
     end
 
-    def children_for(parent, annex:, depth:)
-      parent.blocks.filter_map { |block| element_for(block, annex: annex, depth: depth) }
+    def children_for(parent, annex:, depth:, preface: false)
+      parent.blocks.filter_map do |block|
+        element_for(block, annex: annex, depth: depth, preface: preface)
+      end
     end
 
-    def element_for(block, annex:, depth:)
+    def element_for(block, annex:, depth:, preface: false)
       if block.context == :section
-        section_element(block, annex: annex, depth: depth)
+        section_element(block, annex: annex, depth: depth, preface: preface)
       else
         block_element(block, annex: annex, depth: depth)
       end
     end
 
-    def section_element(block, annex:, depth:)
-      if block.sectname == "appendix"
-        element = register(block, "annex", "AnnexContext")
-        element["children"] = children_for(block, annex: true, depth: 0)
-      elsif annex
+    def section_element(block, annex:, depth:, preface: false)
+      case block.sectname
+      when "appendix"
+        annex_element(block)
+      when "preface"
+        preface_element(block)
+      when "bibliography"
+        bibliography_element(block)
+      else
+        clause_element(block, annex: annex, depth: depth, preface: preface)
+      end
+    end
+
+    def annex_element(block)
+      element = register(block, "annex", "AnnexContext")
+      element["children"] = children_for(block, annex: true, depth: 0)
+      element
+    end
+
+    # `[preface]` sections are front matter: the Foreword and other
+    # preface sections carry no label, and an Introduction's subclauses
+    # number 0.1, 0.2 through the profile's IntroductionContext
+    # (ISO/IEC Directives 13.4). Counting a preface as a clause would
+    # shift every clause after it.
+    def preface_element(block)
+      introduction = block.id.to_s == "introduction" ||
+        block.title.to_s.strip.casecmp?("introduction")
+      element = register(block, introduction ? "introduction" : "preface",
+                         introduction ? "IntroductionContext" : nil)
+      element["children"] = children_for(block, annex: false, depth: 0, preface: true)
+      element
+    end
+
+    # `[bibliography]` is unnumbered back matter; its list entries are
+    # bibliography items under the profile's BibliographyContext ([1], [2];
+    # ISO/IEC Directives 21.4).
+    def bibliography_element(block)
+      element = register(block, "bibliography", "BibliographyContext")
+      element["children"] = block.blocks.flat_map do |child|
+        if %i[ulist olist].include?(child.context)
+          child.items.map { |item| register(item, "bibliography_item", nil) }
+        else
+          [element_for(child, annex: false, depth: 0)].compact
+        end
+      end
+      element
+    end
+
+    def clause_element(block, annex:, depth:, preface:)
+      if annex
         type = depth.zero? ? "clause" : "subclause"
         context = depth.zero? ? "AnnexClauseContext" : nil
         element = register(block, type, context)
         element["children"] = children_for(block, annex: true, depth: depth + 1)
+      elsif preface
+        element = register(block, "subclause", nil)
+        element["children"] = children_for(block, annex: false, depth: depth + 1, preface: true)
       else
         type = depth.zero? ? "clause" : "subclause"
-        context = depth.zero? ? "ClauseContext" : nil
+        context = depth.zero? ? "ClauseContext" : "SubclauseContext"
         element = register(block, type, context)
         element["children"] = children_for(block, annex: false, depth: depth + 1)
       end

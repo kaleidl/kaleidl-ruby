@@ -2,6 +2,34 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Downstream integration example: a Metanorma-style standard numbered by
+  the Asciidoctor adapter (kaleidl/kaleidl-ruby#151) —
+  `examples/metanorma_style/` carries `document.adoc` (Metanorma-flavoured
+  header, Foreword, Introduction, numbered clauses and subclauses, terms
+  and definitions, figures and tables with `[#fig-…]`/`[#tab-…]` ids,
+  notes, example, list, annex, bibliography and footnote), `profile.yaml`
+  (the ISO/IEC profile copied from the vendored testsuite vectors with
+  provenance) and `metanorma_style.rb`, which prints every label's
+  assignment and reference forms, the numbered section titles and the
+  `<<id>>` cross-references rendered with the reference labels; the
+  README adds an Integrations → Metanorma bullet pointing at it;
+  `spec/metanorma_style_spec.rb` pins the example's labels, captions and
+  xrefs so it cannot rot.
+
+### Changed
+
+- The Asciidoctor adapter maps Metanorma-style front and back matter:
+  `[preface]` sections are unnumbered (an Introduction's subclauses
+  number 0.1, 0.2 through `IntroductionContext`), `[bibliography]` list
+  entries are numbered bibliography items (`[1]`, `[2]`), and subclauses
+  carry `SubclauseContext` so notes and examples inside a subclause bind
+  the profile's subclause labellers instead of continuing the enclosing
+  clause's counter.
+
 ## [0.1.39] - 2026-12-30
 
 ### Added

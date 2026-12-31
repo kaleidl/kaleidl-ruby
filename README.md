@@ -157,7 +157,9 @@ cache never labels differently from its source.
 
 `kaleidl/asciidoctor_numbering` is an Asciidoctor extension that numbers a
 document from an MN 112 profile — sections as clauses and subclauses,
-appendices as annexes, figures, tables, examples, notes and lists —
+appendices as annexes, `[preface]` sections as unnumbered front matter
+(an Introduction's subclauses number 0.1, 0.2), `[bibliography]` entries
+as bibliography items, figures, tables, examples, notes and lists —
 replacing Asciidoctor's own counters, captions and xref text.
 `asciidoctor` is a development dependency of this repository, never a
 dependency of the gem: require the file where Asciidoctor is installed.
@@ -203,6 +205,20 @@ which is why the adapter exists:
   bare `1.1`);
 - the label provenance record (`kaleidl label --format manifest`), so a
   rendered document can be audited.
+
+## Integrations
+
+- **Metanorma** — a Metanorma-style standard numbered end to end by the
+  Asciidoctor adapter:
+  [`examples/metanorma_style/`](examples/metanorma_style/) holds a
+  Metanorma-flavoured document (Foreword, Introduction, numbered clauses
+  and subclauses, terms and definitions, figures, tables, notes,
+  examples, annex, bibliography), the ISO/IEC profile it is numbered
+  with, the runner that prints the labels and the xref substitution, and
+  the note on how a Metanorma processor could delegate clause, annex,
+  figure and table numbering to the adapter. This is a demonstration
+  harness in this gem, not a change to Metanorma; the website's
+  integrations page will link the example once published.
 
 ## Working with profiles
 
