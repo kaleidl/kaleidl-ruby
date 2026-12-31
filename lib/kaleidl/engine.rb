@@ -124,9 +124,12 @@ module Kaleidl
     end
 
     # The label manifest as pretty-printed JSON with a trailing newline
-    # ({Result#manifest_json}), frozen; "{}\n" before any run.
+    # ({Result#manifest_json}), frozen; "{}\n" before any run (and for
+    # any empty manifest on every Ruby version, since
+    # JSON.pretty_generate({}) differs before Ruby 3.4).
     def manifest_json
-      "#{JSON.pretty_generate(manifest)}\n".freeze
+      data = manifest
+      data.empty? ? "{}\n" : "#{JSON.pretty_generate(data)}\n".freeze
     end
 
     private
