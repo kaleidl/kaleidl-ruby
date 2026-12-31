@@ -2,6 +2,20 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.43] - 2027-01-01
+
+### Added
+
+- Repository guide `AGENTS.md` (kaleidl/kaleidl-ruby#172).
+
+### Changed
+
+- The core pin moves to kaleidl-rs 0.1.32 (`f946b959`, the wave-7 core
+  carrying `AGENTS.md`); the testsuite pin `TESTSUITE_REF` moves to
+  kaleidl-testsuite v0.1.15 (vector content unchanged from v0.1.14; the
+  snapshot adds the JSON-LD conformance-kit mode and the canonical
+  schema `$id` catalogue).
+
 ## [0.1.42] - 2026-12-31
 
 ### Added

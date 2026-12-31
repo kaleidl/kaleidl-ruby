@@ -3,9 +3,10 @@ name: ci
 env:
   # The vendored vectors/ directory must stay byte-exact against this
   # kaleidl-testsuite tag (diffed below).
-  # v0.1.14, engine-verified against kaleidl-rs 00d4fe6 (0.1.30); the
-  # pinned core is 0.1.31 (591206d) — the wave-6 snapshot.
-  TESTSUITE_REF: v0.1.14
+  # v0.1.15, the JSON-LD conformance-kit mode and canonical schema $id
+  # catalogue over the wave-6 vectors; the pinned core is 0.1.32
+  # (f946b959) — the wave-7 release.
+  TESTSUITE_REF: v0.1.15
 
 on:
   push:
