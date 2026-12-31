@@ -19,6 +19,32 @@ All notable changes to the `kaleidl` gem are documented here.
   and an unknown id exits 2 naming the valid ids. `Kaleidl::Flavors`
   loads the catalogue embedded verbatim from the testsuite's
   `data/flavors.json` (schema `kaleidl-flavors/1`).
+- The label manifest library API (kaleidl/kaleidl-ruby#163, parity with
+  the pure-Ruby reference and the other runtimes):
+  `Kaleidl::Label#manifest` returns the string-keyed provenance record
+  (`assignment`, `reference`, `hierarchical`, `sequence_value`,
+  `position`, `labeller_id`, `anchor`), `Kaleidl::Result#manifest` /
+  `#manifest_json` and `Kaleidl::Engine#manifest` / `#manifest_json`
+  key every record by element id in document order as pretty JSON with
+  a trailing newline (empty `{}` / `"{}\n"` before any run, after a
+  planning failure, and after `relabel` matching a fresh label of the
+  edited tree), all frozen and Ractor-shareable. The native extension's
+  `labels_by_element_id` / `anchors_by_element_id` maps are now keyed in
+  document order (a repeated id keeps its first position and takes the
+  last label / anchor), and `kaleidl label --format manifest` and
+  `verify` provenance use the `Label#manifest` / `Engine#manifest` API
+  instead of a local record walk, with byte-identical output.
+- CLI: `kaleidl label-report [--catalog FILE] [--compiled] [--format
+  json|text] PROFILE DOCUMENT` (kaleidl/kaleidl-ruby#164) — the
+  error-tolerant labeling run from the command line. `--format json`
+  (default) prints the conformance report shape as pretty JSON with a
+  trailing newline: `{labels, anchors, errors}` with labels and anchors
+  keyed by element id in document order and errors in document/plan
+  order (`{element, code, message}`, `element` null when unnamed);
+  `--format text` prints one `label<TAB>id<TAB>assignment<TAB>reference
+  <TAB>anchor` line per labeled element then one `error<TAB>element
+  <TAB>code<TAB>message` line per error. Exits 0 even when `errors` is
+  non-empty, 1 on profile/document load failures and 2 on usage errors.
 
 ### Changed
 

@@ -135,6 +135,166 @@ RSpec.describe Kaleidl::CLI do
     end
   end
 
+  describe "label-report" do
+    let(:report_profile) { File.join(VECTORS, "profiles", "anchors_label_style.lml") }
+    let(:report_document) { File.join(VECTORS, "documents", "label-report-tree.json") }
+    let(:report_expected_path) { File.join(VECTORS, "expected", "label-report.json") }
+    let(:report_expected) { JSON.parse(File.read(report_expected_path)) }
+
+    it "prints the conformance label report as pretty JSON, byte-exact" do
+      status, output, err = run_cli("label-report", report_profile, report_document)
+      expect(status).to eq(0)
+      expect(err).to be_empty
+      expect(output).to eq(File.read(report_expected_path))
+      expect(JSON.parse(output)).to eq(report_expected)
+    end
+
+    it "prints the same report with --format json" do
+      status, output, = run_cli("label-report", "--format", "json", report_profile, report_document)
+      expect(status).to eq(0)
+      expect(output).to eq(File.read(report_expected_path))
+    end
+
+    it "exits 0 even when errors is non-empty" do
+      status, output, = run_cli("label-report", report_profile, report_document)
+      expect(status).to eq(0)
+      expect(JSON.parse(output)["errors"].size).to eq(2)
+    end
+
+    it "keeps labels and anchors in document order and errors in plan order" do
+      status, output, = run_cli("label-report", report_profile, report_document)
+      report = JSON.parse(output)
+      expect(status).to eq(0)
+      expect(report["labels"].keys).to eq(%w[c1 n1 r_good c2])
+      expect(report["anchors"].keys).to eq(%w[c1 n1 r_good c2])
+      expect(report["errors"].map { |error| error["element"] }).to eq(%w[r_no_target r_dangling])
+    end
+
+    it "accepts a bare element document without the root wrapper" do
+      root = JSON.parse(File.read(report_document))["root"]
+      status, output, = run_cli("label-report", report_profile, file_with(root, ".json"))
+      expect(status).to eq(0)
+      expect(output).to eq(File.read(report_expected_path))
+    end
+
+    it "labels from a compiled profile identically to the source" do
+      status, compiled_text, = run_cli("compile", report_profile)
+      expect(status).to eq(0)
+      compiled = file_with(compiled_text, ".kaleidl.json")
+      status, output, = run_cli("label-report", "--compiled", compiled, report_document)
+      expect(status).to eq(0)
+      expect(output).to eq(File.read(report_expected_path))
+    end
+
+    it "applies a host label catalog (--catalog)" do
+      status, output, = run_cli(
+        "label-report",
+        File.join(VECTORS, "profiles", "vocab-label-style.yaml"),
+        File.join(VECTORS, "documents", "vocab-tree.json"),
+        "--catalog", File.join(VECTORS, "documents", "labels-fr.json")
+      )
+      want = JSON.parse(File.read(File.join(VECTORS, "expected", "vocab-tree-labels-fr.json")))
+      report = JSON.parse(output)
+      expect(status).to eq(0)
+      expect(report["labels"]).to eq(want)
+      expect(report["errors"]).to eq([])
+    end
+
+    it "prints a line-per-item text report: labels then errors" do
+      status, output, = run_cli("label-report", report_profile, report_document, "--format", "text")
+      expect(status).to eq(0)
+      expect(output.lines.map(&:chomp)).to eq([
+        "label\tc1\t1\tClause 1\tclause-1",
+        "label\tn1\tNOTE\tNOTE\tnote-1",
+        "label\tr_good\tsee Clause 2\tsee Clause 2\tref-2",
+        "label\tc2\t2\tClause 2\tclause-2",
+        "error\tr_no_target\tKALEIDL_RESOLUTION_ERROR\ttemplate \"see %target\" uses %target but the element has no target",
+        "error\tr_dangling\tKALEIDL_RESOLUTION_ERROR\ttarget reference names no labeled element: \"ghost\"",
+      ])
+    end
+
+    it "reports an element-less error for a planning failure, still exiting 0" do
+      exhausted_profile = file_with(<<~YAML, ".yaml")
+        schema: mn112/1
+        instances:
+        - name: DocContext
+          type: LabelContext
+          properties: { name: document }
+        - name: Seq
+          type: CharacterSequence
+          properties:
+            characters: ["A"]
+            expansion_rule: "none"
+        - name: NoteLabeller
+          type: Labeller
+          properties:
+            id: note_labeller
+            context: {ref: DocContext}
+            type: note
+            sequence: {ref: Seq}
+            template: [ref: NoteTemplate]
+        - name: NoteTemplate
+          type: LabelTemplate
+          properties: { pattern: "%n" }
+      YAML
+      exhausted_document = file_with({
+        "root" => {
+          "type" => "document", "id" => "doc", "context" => "DocContext",
+          "children" => [{ "type" => "note", "id" => "n1" }, { "type" => "note", "id" => "n2" }]
+        }
+      }, ".json")
+      status, output, = run_cli("label-report", exhausted_profile, exhausted_document)
+      report = JSON.parse(output)
+      expect(status).to eq(0)
+      expect(report["labels"]).to eq({})
+      expect(report["anchors"]).to eq({})
+      expect(report["errors"].size).to eq(1)
+      expect(report["errors"].first)
+        .to include("element" => nil, "code" => "KALEIDL_SEQUENCE_EXHAUSTED")
+    end
+
+    it "is a usage error without a document" do
+      status, _, err = run_cli("label-report", report_profile)
+      expect(status).to eq(2)
+      expect(err).to include("usage: kaleidl label-report")
+    end
+
+    it "is a usage error on an unknown format" do
+      status, _, err = run_cli("label-report", report_profile, report_document, "--format", "xml")
+      expect(status).to eq(2)
+      expect(err).to include("usage: kaleidl label-report")
+    end
+
+    it "exits 1 on a missing profile or document" do
+      status, _, err = run_cli("label-report", "/nonexistent/profile.yaml", report_document)
+      expect(status).to eq(1)
+      expect(err).to include("kaleidl: ")
+
+      status, _, err = run_cli("label-report", report_profile, "/nonexistent/document.json")
+      expect(status).to eq(1)
+      expect(err).to include("kaleidl: ")
+    end
+
+    it "exits 1 on a document element without a type" do
+      status, _, err = run_cli("label-report", report_profile, file_with({ "children" => [] }, ".json"))
+      expect(status).to eq(1)
+      expect(err).to include("a document element is a JSON object with a type")
+    end
+
+    it "refuses a compiled profile with a foreign schema tag, exiting 1" do
+      foreign = file_with({ "schema" => "kaleidl-profile-compiled/2", "instances" => [] }, ".json")
+      status, _, err = run_cli("label-report", "--compiled", foreign, report_document)
+      expect(status).to eq(1)
+      expect(err).to include("unsupported compiled profile schema")
+    end
+
+    it "names label-report in the usage" do
+      status, output, = run_cli("help")
+      expect(status).to eq(0)
+      expect(output).to include("label-report [--catalog FILE] [--compiled] [--format json|text] PROFILE DOCUMENT")
+    end
+  end
+
   describe "verify" do
     def altered_labels
       JSON.parse(JSON.generate(expected))

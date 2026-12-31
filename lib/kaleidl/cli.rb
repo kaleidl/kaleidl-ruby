@@ -17,6 +17,17 @@ module Kaleidl
             each label's provenance: hierarchical path, sequence_value,
             position, labeller_id and anchor; --compiled reads a compiled
             profile
+        label-report [--catalog FILE] [--compiled] [--format json|text] PROFILE DOCUMENT
+            label the document tree without failing the whole run on a
+            per-element error; --format json (default) prints the report
+            {labels, anchors, errors}: the rendered labels keyed by element
+            id ({assignment, reference}), their anchors keyed by element id
+            and the ordered errors ({element, code, message}, element null
+            when unnamed) as pretty JSON; --format text prints one
+            "label" line per labeled element (label, id, assignment,
+            reference, anchor) then one "error" line per error (error,
+            element, code, message), tab-separated; exits 0 even when
+            errors is non-empty
         verify [--labels FILE] [--catalog FILE] [--format text|json] [--compiled] PROFILE DOCUMENT
             re-label the document and check the labels the document
             carries — each element's "label" (or "kaleidl-assignment" /
@@ -90,6 +101,7 @@ module Kaleidl
       command, *rest = argv
       case command
       when "label" then label(rest)
+      when "label-report" then label_report(rest)
       when "verify" then verify(rest)
       when "compile" then compile(rest)
       when "to-lml" then to_lml(rest)
@@ -137,17 +149,14 @@ module Kaleidl
       document = JSON.parse(File.read(document_path))
       root = document.is_a?(Hash) && document.key?("root") ? document["root"] : document
       catalog = catalog_path ? JSON.parse(File.read(catalog_path)) : {}
-      labels = Kaleidl::Engine.new(profile, catalog).label(build_element(root)).labels_by_element_id
+      engine = Kaleidl::Engine.new(profile, catalog).label(build_element(root))
+      labels = engine.labels_by_element_id
 
       case format
       when "text"
         labels.each { |id, label| $stdout.puts "#{id}\t#{label.value}\t#{label.reference}" }
       when "manifest"
-        out = {}
-        walk_ids(root) do |id|
-          out[id] = manifest_entry(labels[id]) if labels.key?(id)
-        end
-        $stdout.puts JSON.generate(out)
+        $stdout.puts JSON.generate(engine.manifest)
       else
         out = labels.to_h do |id, label|
           [id, { "assignment" => label.value, "reference" => label.reference }]
@@ -155,6 +164,66 @@ module Kaleidl
         $stdout.puts JSON.generate(out)
       end
       0
+    end
+
+    # `kaleidl label-report`: the error-tolerant labeling run
+    # (kaleidl/kaleidl-rs#136, kaleidl/kaleidl-ruby#164) — every element
+    # that rendered plus the per-element errors, in document/plan order.
+    # The default JSON form is the conformance report shape
+    # (vectors/expected/label-report.json): {labels, anchors, errors}.
+    # Exits 0 even when errors is non-empty (the report is the result);
+    # usage errors exit 2 and load failures exit 1, as for `label`.
+    def label_report(argv)
+      usage = "usage: kaleidl label-report [--catalog FILE] [--compiled] [--format json|text] PROFILE DOCUMENT"
+      catalog_path = nil
+      format = "json"
+      compiled = false
+      begin
+        OptionParser.new do |opts|
+          opts.banner = usage
+          opts.on("--catalog FILE", "host label catalog: JSON message id -> Fluent pattern") { |v| catalog_path = v }
+          opts.on("--format FORMAT", %w[json text], "json (default) or text") { |v| format = v }
+          opts.on("--compiled", "PROFILE is a compiled profile (kaleidl compile), not LML or YAML") { compiled = true }
+        end.parse!(argv)
+      rescue OptionParser::ParseError => e
+        raise Failure.new("#{usage} (#{e.message})", 2)
+      end
+      profile_path, document_path = argv
+      raise Failure.new(usage, 2) unless profile_path && document_path && argv.size == 2
+
+      profile = load_profile_arg(profile_path, compiled: compiled)
+      document = JSON.parse(File.read(document_path))
+      root = document.is_a?(Hash) && document.key?("root") ? document["root"] : document
+      catalog = catalog_path ? JSON.parse(File.read(catalog_path)) : {}
+      report = Kaleidl::Engine.new(profile, catalog).label_report(build_element(root))
+
+      if format == "text"
+        report.labels_by_element_id.each do |id, label|
+          $stdout.puts ["label", id, label.value, label.reference, label.anchor].join("\t")
+        end
+        report.errors.each do |error|
+          $stdout.puts ["error", error.element, error.code, error.message].join("\t")
+        end
+      else
+        $stdout.puts JSON.pretty_generate(label_report_entry(report))
+      end
+      0
+    end
+
+    # The conformance label-report record (kaleidl/kaleidl-testsuite
+    # vectors/expected/label-report.json): the rendered labels' two forms
+    # keyed by element id in document order, their anchors keyed by
+    # element id in document order, and the ordered errors.
+    def label_report_entry(report)
+      {
+        "labels" => report.labels_by_element_id.to_h do |id, label|
+          [id, { "assignment" => label.value, "reference" => label.reference }]
+        end,
+        "anchors" => report.anchors_by_element_id,
+        "errors" => report.errors.map do |error|
+          { "element" => error.element, "code" => error.code, "message" => error.message }
+        end,
+      }
     end
 
     # `kaleidl verify`: re-label the document tree and compare the labels
@@ -268,7 +337,7 @@ module Kaleidl
       entry = { "id" => id, "kind" => kind, "found" => found_label }
       if expected_label
         entry["expected"] = { "assignment" => expected_label.value, "reference" => expected_label.reference }
-        provenance = manifest_entry(expected_label).slice(
+        provenance = expected_label.manifest.slice(
           "hierarchical", "sequence_value", "position", "labeller_id"
         )
         provenance["anchor"] = expected_label.anchor unless expected_label.anchor.nil?
@@ -293,17 +362,6 @@ module Kaleidl
       ]
       cells << "anchor=#{provenance['anchor']}" if provenance.key?("anchor")
       cells.join("\t")
-    end
-
-    # The full provenance record of one label, the same shape the core's
-    # `manifest` bin prints (kaleidl/kaleidl-rs#85, anchor since #136).
-    def manifest_entry(label)
-      {
-        "assignment" => label.value, "reference" => label.reference,
-        "hierarchical" => label.hierarchical, "sequence_value" => label.sequence_value,
-        "position" => label.position, "labeller_id" => label.labeller_id,
-        "anchor" => label.anchor
-      }
     end
 
     # The profile behind a path: the compiled form with --compiled, the
