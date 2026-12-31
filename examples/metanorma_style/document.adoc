@@ -1,0 +1,149 @@
+= Measurement uncertainty in calibration laboratories
+:doctype: standard
+:docnumber: 12345
+:edition: 1
+:revdate: 2026-12
+:copyright: ISO
+:sectnums!:
+:kaleidl-profile: profile.yaml
+
+[preface]
+== Foreword
+
+This document was prepared by Technical Committee ISO/TC 000,
+Calibration and measurement, Subcommittee SC 1, Measurement
+uncertainty.
+
+[preface]
+[[introduction]]
+== Introduction
+
+This document applies the Guide to the Expression of Uncertainty in
+Measurement (GUM) to the routine work of a calibration laboratory.
+
+[[intro-purpose]]
+=== Purpose of this document
+
+This document gives a calibration laboratory a single, profile-driven
+numbering for clauses, annexes, figures and tables.
+
+[[scope]]
+== Scope
+
+This document specifies how a calibration laboratory evaluates and
+reports measurement uncertainty. It applies to the calibration of
+measuring instruments and to the validation of measurement methods.footnote:[A calibration laboratory accredited to ISO/IEC 17025 is expected to follow this document.]
+
+[[xrefs]]
+The cross-references in this document use the reference forms defined by
+the profile: <<scope>>, <<terms-and-definitions>>, <<principles>>,
+<<principles-overview>>, <<fig-workflow>>, <<tab-parameters>>,
+<<annex-a>>, <<annex-a-budget>> and <<intro-purpose>>.
+
+[[normative-references]]
+== Normative references
+
+The following documents are referred to in the text in such a way that
+some or all of their content constitutes requirements of this document.
+
+* ISO/IEC Guide 98-3, _Uncertainty of measurement -- Part 3: Guide to
+  the expression of uncertainty in measurement (GUM:1995)_
+* ISO/IEC 17025, _General requirements for the competence of testing and
+  calibration laboratories_
+
+[[terms-and-definitions]]
+== Terms and definitions
+
+For the purposes of this document, the following terms and definitions
+apply.
+
+[[term-measurement-uncertainty]]
+=== Measurement uncertainty
+
+non-negative parameter characterizing the dispersion of the quantity
+values being attributed to a measurand, based on the information used
+
+[[term-calibration]]
+=== Calibration
+
+operation that, under specified conditions, in a first step, establishes
+a relation between the quantity values with measurement uncertainties
+provided by measurement standards and corresponding indications with
+associated measurement uncertainties
+
+[[principles]]
+== Principles
+
+NOTE: The uncertainty budget is reviewed for each calibration.
+
+NOTE: A revised budget is recorded in the calibration certificate.
+
+[EXAMPLE]
+.An example of a combined standard uncertainty
+====
+For a 10 kg weight, the reference standard contributes 1 mg and
+repeatability contributes 2 mg; the combined standard uncertainty is
+the root-sum-square of the two contributions.
+====
+
+[[principles-overview]]
+=== Overview
+
+A calibration result is reported as a value with an associated
+uncertainty. <<fig-workflow>> shows the workflow and
+<<tab-parameters>> lists the sources of uncertainty considered by a
+typical budget.
+
+[#fig-workflow]
+.Measurement uncertainty workflow
+image::workflow.png[alt="Measurement uncertainty workflow", width=400]
+
+[#tab-parameters]
+.Sources of measurement uncertainty
+|===
+| Source | Symbol | Type
+
+| Calibration certificate | u~cal~ | B
+| Repeatability | u~rep~ | A
+|===
+
+[#list-checks]
+.Verification checks
+. Check that the reference standard is in calibration.
+. Confirm that the environmental conditions are recorded.
+
+NOTE: The uncertainty budget is reviewed for each calibration.
+
+[[principles-budget]]
+=== Uncertainty budget
+
+The combined standard uncertainty is the root-sum-square of the
+contributions listed in <<tab-parameters>>. <<annex-a-budget>> works
+through a complete example.
+
+[[annex-a]]
+[appendix]
+== Example of an uncertainty budget
+
+[[annex-a-budget]]
+=== Budget for a 10 kg weight
+
+[#fig-annex-budget]
+.Uncertainty contributions for a 10 kg weight
+image::annex-budget.png[alt="Uncertainty contributions", width=400]
+
+NOTE: Contributions are expressed in the units of the measurand.
+
+[[annex-a-reporting]]
+=== Reporting the result
+
+The result is reported with the combined standard uncertainty and the
+coverage factor, as shown in <<fig-annex-budget>>.
+
+[bibliography]
+== Bibliography
+
+* JCGM 100:2008, _Evaluation of measurement data -- Guide to the
+  expression of uncertainty in measurement_
+* JCGM 200:2012, _International vocabulary of metrology -- Basic and
+  general concepts and associated terms (VIM)_

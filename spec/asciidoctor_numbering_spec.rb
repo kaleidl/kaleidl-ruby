@@ -121,6 +121,59 @@ RSpec.describe KaleidlAsciidoctor::Numbering do
     expect(html).to include("A.1 Annex detail</h3>")
   end
 
+  describe "Metanorma-style front and back matter" do
+    let(:adoc) do
+      <<~ADOC
+        = Standard
+        :sectnums!:
+
+        [preface]
+        == Foreword
+
+        Text.
+
+        [preface]
+        == Introduction
+
+        [[intro_scope]]
+        === Purpose
+
+        [[scope]]
+        == Scope
+
+        [[general]]
+        === General
+
+        NOTE: A note in a subclause.
+
+        [bibliography]
+        == Bibliography
+
+        * First reference
+        * Second reference
+      ADOC
+    end
+
+    it "leaves preface sections unnumbered and numbers an Introduction's subclauses 0.1" do
+      expect(rows.map { |_, id, _, _| id }).not_to include("_foreword", "_introduction")
+      expect(row("intro_scope")).to eq(["0.1", "0.1"])
+      expect(row("scope")).to eq(["1", "Clause 1"])
+      expect(row("general")).to eq(["1.1", "1.1"])
+    end
+
+    it "restarts notes in a subclause through SubclauseContext" do
+      note = rows.find { |_, _, assignment, _| assignment.start_with?("NOTE") }
+      expect(note.drop(2)).to eq(["NOTE", "1.1, NOTE"])
+    end
+
+    it "leaves the bibliography unnumbered and numbers its entries [n]" do
+      expect(rows.map { |_, id, _, _| id }).not_to include("_bibliography")
+      expect(rows.select { |_, _, assignment, _| assignment.start_with?("[") }
+        .map { |_, _, assignment, reference| [assignment, reference] })
+        .to eq([["[1]", "[1]"], ["[2]", "[2]"]])
+    end
+  end
+
   describe "the kaleidl-profile document attribute" do
     around do |example|
       KaleidlAsciidoctor.register!
