@@ -43,6 +43,8 @@ module GoldenParity
     "multi-annex-tree-labels.json" => ["iso_iec_label_style.yaml", "multi-annex-tree.json", nil],
     "list-levels-tree-labels.json" => ["iso_iec_label_style.yaml", "list-levels-tree.json", nil],
     "directives-rules-tree-labels.json" => ["iso_iec_label_style.yaml", "directives-rules-tree.json", nil],
+    "clause-prefixed-tree-labels.json" => ["iso_iec_clause_prefixed_label_style.yaml",
+                                           "clause-prefixed-tree.json", nil],
     "explicit-number-tree-labels.json" => ["iso_iec_label_style.yaml", "explicit-number-tree.json", nil],
     "vocab-tree-labels.json" => ["vocab-label-style.yaml", "vocab-tree.json", nil],
     "vocab-tree-labels-fr.json" => ["vocab-label-style.yaml", "vocab-tree.json", "labels-fr.json"],

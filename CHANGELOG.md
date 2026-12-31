@@ -2,6 +2,37 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.42] - 2026-12-31
+
+### Added
+
+- JSON-LD label manifest export (kaleidl/kaleidl-ruby#169, parity with
+  the other runtimes; schema `kaleidl-label-manifest-jsonld/1`):
+  `Kaleidl::Result#manifest_jsonld` / `#manifest_jsonld_json` and
+  `Kaleidl::Engine#manifest_jsonld` / `#manifest_jsonld_json` project
+  the label manifest as the fixed JSON-LD envelope (`@context`, `@type`
+  `LabelManifest`, `schema`, `labels`): one `ElementLabel` per manifest
+  record in manifest order with the fixed key order (`@type`,
+  `element`, `assignment`, `reference`, `hierarchical`,
+  `sequence_value`, `position`, `labeller_id`, `anchor`; `anchor` null
+  when absent). All frozen and Ractor-shareable;
+  `Kaleidl::ManifestJsonld` implements the projection.
+  `manifest_jsonld_json` pretty-prints the envelope with 2-space indent
+  and a trailing newline, and an empty manifest emits the envelope with
+  `"labels": []` verbatim on every Ruby version (Ruby < 3.4 renders an
+  empty array differently in `JSON.pretty_generate`). `kaleidl label
+  --format jsonld` prints the JSON-LD manifest, and the gemspec
+  summary/description describe the engine across the four runtimes.
+
+### Changed
+
+- Core pinned to kaleidl-rs 0.1.31 (`591206d`, the JSON-LD label
+  manifest export in the core, CLI and wasm).
+- Vectors synced to kaleidl-testsuite v0.1.14 (the ISO/IEC
+  clause-prefixed numbering profile, the JSON-LD manifest expected
+  files for the golden and anchors trees, and the render-error
+  label-report vector); CI pins `TESTSUITE_REF` v0.1.14.
+
 ## [0.1.41] - 2026-12-31
 
 ### Added
