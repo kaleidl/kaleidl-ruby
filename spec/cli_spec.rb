@@ -754,6 +754,106 @@ RSpec.describe Kaleidl::CLI do
     end
   end
 
+  describe "profile list" do
+    let(:conventions) { Kaleidl::Conventions.all }
+
+    it "prints one id, title and description line per convention in catalogue order" do
+      status, output, = run_cli("profile", "list")
+      expect(status).to eq(0)
+      rows = output.lines.map { |line| line.chomp.split("\t", 3) }
+      expect(rows.map(&:first)).to eq(%w[ietf-rfc ieee-sa legal patents academic book markdown-docs])
+      expect(rows).to eq(conventions.map { |c| [c.id, c.title, c.description] })
+    end
+
+    it "prints a JSON array of {id, title, description} with --json" do
+      status, output, = run_cli("profile", "list", "--json")
+      expect(status).to eq(0)
+      entries = JSON.parse(output)
+      expect(entries).to eq(conventions.map do |c|
+        { "id" => c.id, "title" => c.title, "description" => c.description }
+      end)
+    end
+
+    it "exits 2 without a profile subcommand or on an unknown one" do
+      status, _, err = run_cli("profile")
+      expect(status).to eq(2)
+      expect(err).to include("usage: kaleidl profile list")
+
+      status, _, err = run_cli("profile", "show", "legal")
+      expect(status).to eq(2)
+      expect(err).to include('unknown profile command "show"')
+    end
+  end
+
+  describe "init" do
+    let(:conventions) { Kaleidl::Conventions.all.to_h { |c| [c.id, c] } }
+
+    it "prints a convention's LML source by default" do
+      status, output, = run_cli("init", "ietf-rfc")
+      expect(status).to eq(0)
+      expect(output).to eq(conventions["ietf-rfc"].lml)
+      profile = Kaleidl.load_lml(output)
+      expect(profile.instances).not_to be_empty
+      expect(profile.style).not_to be_nil
+    end
+
+    it "prints the YAML realization with --format yaml" do
+      status, output, = run_cli("init", "legal", "--format", "yaml")
+      expect(status).to eq(0)
+      expect(output).to eq(conventions["legal"].yaml)
+      profile = Kaleidl.load_yaml(output)
+      expect(profile.instances).not_to be_empty
+      expect(profile.style).not_to be_nil
+    end
+
+    it "writes FILE with --out in both formats, leaving stdout empty" do
+      Dir.mktmpdir do |dir|
+        lml_path = File.join(dir, "book.lml")
+        status, output, = run_cli("init", "book", "--out", lml_path)
+        expect(status).to eq(0)
+        expect(output).to be_empty
+        expect(File.read(lml_path)).to eq(conventions["book"].lml)
+        expect(Kaleidl.load_profile(lml_path).style).not_to be_nil
+
+        yaml_path = File.join(dir, "book.yaml")
+        status, output, = run_cli("init", "book", "--format", "yaml", "--out", yaml_path)
+        expect(status).to eq(0)
+        expect(output).to be_empty
+        expect(File.read(yaml_path)).to eq(conventions["book"].yaml)
+        expect(Kaleidl.load_profile(yaml_path).style).not_to be_nil
+      end
+    end
+
+    it "loads every convention in both realizations as the same profile" do
+      Kaleidl::Conventions.all.each do |convention|
+        lml_profile = Kaleidl.load_lml(convention.lml)
+        yaml_profile = Kaleidl.load_yaml(convention.yaml)
+        expect(lml_profile.style).not_to be_nil
+        expect(yaml_profile.style).not_to be_nil
+        expect(yaml_profile.instances.map(&:name)).to eq(lml_profile.instances.map(&:name))
+      end
+    end
+
+    it "exits 2 naming the valid ids for an unknown convention" do
+      status, _, err = run_cli("init", "nonexistent")
+      expect(status).to eq(2)
+      expect(err).to include('unknown convention "nonexistent"')
+      expect(err).to include("valid: ietf-rfc, ieee-sa, legal, patents, academic, book, markdown-docs")
+    end
+
+    it "is a usage error without a convention" do
+      status, _, err = run_cli("init")
+      expect(status).to eq(2)
+      expect(err).to include("usage: kaleidl init CONVENTION")
+    end
+
+    it "is a usage error for an invalid format" do
+      status, _, err = run_cli("init", "legal", "--format", "json")
+      expect(status).to eq(2)
+      expect(err).to include("usage: kaleidl init CONVENTION")
+    end
+  end
+
   describe "version" do
     it "prints the gem version and the engine version" do
       status, output, = run_cli("version")
@@ -779,6 +879,13 @@ RSpec.describe Kaleidl::CLI do
       status, output, = run_cli("help")
       expect(status).to eq(0)
       expect(output).to include("usage: kaleidl <command>")
+    end
+
+    it "names the profile list and init commands in the usage" do
+      status, output, = run_cli("help")
+      expect(status).to eq(0)
+      expect(output).to include("profile list [--json]")
+      expect(output).to include("init CONVENTION [--format lml|yaml] [--out FILE]")
     end
   end
 
@@ -814,6 +921,19 @@ RSpec.describe Kaleidl::CLI do
       expect(err).to be_empty
       expect(status.exitstatus).to eq(0)
       expect(out).to eq("kaleidl #{Kaleidl::VERSION} (engine #{Kaleidl.version})\n")
+    end
+
+    it "lists the conventions and initializes a profile" do
+      out, err, status = run_exe("profile", "list", "--json")
+      expect(err).to be_empty
+      expect(status.exitstatus).to eq(0)
+      expect(JSON.parse(out).map { |entry| entry["id"] })
+        .to eq(%w[ietf-rfc ieee-sa legal patents academic book markdown-docs])
+
+      out, err, status = run_exe("init", "patents", "--format", "yaml")
+      expect(err).to be_empty
+      expect(status.exitstatus).to eq(0)
+      expect(Kaleidl.load_yaml(out).style).not_to be_nil
     end
   end
 end

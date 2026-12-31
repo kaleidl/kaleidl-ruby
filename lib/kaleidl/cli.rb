@@ -52,6 +52,16 @@ module Kaleidl
             per line (code, severity, element, message) with --format
             text, an array of findings with --format json, or SARIF 2.1.0
             JSON with --format sarif (Precono.to_sarif)
+        profile list [--json]
+            list the convention profile library: one
+            <id><TAB><title><TAB><description> line per convention in
+            catalogue order, or a JSON array of {id, title, description}
+            entries with --json
+        init CONVENTION [--format lml|yaml] [--out FILE]
+            write a convention's profile source to stdout (or to FILE
+            with --out): the LML source by default, or its YAML
+            realization with --format yaml; an unknown CONVENTION exits
+            2 naming the valid ids
         version
             the gem version and the engine (core) version
 
@@ -85,6 +95,8 @@ module Kaleidl
       when "lint" then lint(rest)
       when "diff" then diff(rest)
       when "lint-document" then lint_document(rest)
+      when "profile" then profile(rest)
+      when "init" then init(rest)
       when "version", "--version", "-v" then version
       when "help", "--help", "-h" then $stdout.puts(USAGE) || 0
       when nil then raise Failure.new("no command given (see `kaleidl help`)", 2)
@@ -514,6 +526,76 @@ module Kaleidl
         "code" => finding.code, "severity" => finding.severity,
         "element" => finding.element, "message" => finding.message
       }
+    end
+
+    # `kaleidl profile`: the convention profile library subcommands.
+    def profile(argv)
+      subcommand, *rest = argv
+      case subcommand
+      when "list" then profile_list(rest)
+      when nil then raise Failure.new("usage: kaleidl profile list [--json]", 2)
+      else raise Failure.new("unknown profile command #{subcommand.inspect} (see `kaleidl help`)", 2)
+      end
+    end
+
+    # `kaleidl profile list`: the conventions catalogue in catalogue
+    # order — one `<id><TAB><title><TAB><description>` line each, or a
+    # JSON array of `{id, title, description}` entries with `--json`.
+    def profile_list(argv)
+      usage = "usage: kaleidl profile list [--json]"
+      json = false
+      begin
+        OptionParser.new do |opts|
+          opts.banner = usage
+          opts.on("--json", "print a JSON array of {id, title, description}") { json = true }
+        end.parse!(argv)
+      rescue OptionParser::ParseError => e
+        raise Failure.new("#{usage} (#{e.message})", 2)
+      end
+      raise Failure.new(usage, 2) unless argv.empty?
+
+      if json
+        entries = Kaleidl::Conventions.all.map do |convention|
+          { "id" => convention.id, "title" => convention.title, "description" => convention.description }
+        end
+        $stdout.puts JSON.generate(entries)
+      else
+        Kaleidl::Conventions.all.each do |convention|
+          $stdout.puts "#{convention.id}\t#{convention.title}\t#{convention.description}"
+        end
+      end
+      0
+    end
+
+    # `kaleidl init CONVENTION`: write the convention's profile source —
+    # the LML realization by default, or the YAML realization with
+    # `--format yaml` — to stdout, or to FILE with `--out`.
+    def init(argv)
+      usage = "usage: kaleidl init CONVENTION [--format lml|yaml] [--out FILE]"
+      format = "lml"
+      out_path = nil
+      begin
+        OptionParser.new do |opts|
+          opts.banner = usage
+          opts.on("--format FORMAT", %w[lml yaml], "lml (default) or yaml") { |v| format = v }
+          opts.on("--out FILE", "write to FILE instead of stdout") { |v| out_path = v }
+        end.parse!(argv)
+      rescue OptionParser::ParseError => e
+        raise Failure.new("#{usage} (#{e.message})", 2)
+      end
+      convention_id = argv.shift
+      raise Failure.new(usage, 2) if convention_id.nil? || !argv.empty?
+
+      convention = Kaleidl::Conventions.find(convention_id)
+      unless convention
+        raise Failure.new(
+          "unknown convention #{convention_id.inspect} (valid: #{Kaleidl::Conventions.ids.join(', ')})", 2
+        )
+      end
+
+      source = format == "yaml" ? convention.yaml : convention.lml
+      out_path ? File.write(out_path, source) : $stdout.print(source)
+      0
     end
 
     def version
