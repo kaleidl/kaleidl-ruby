@@ -16,7 +16,7 @@ All notable changes to the `kaleidl` gem are documented here.
 
 - Anchors, document lint and error-tolerant labeling
   (kaleidl/kaleidl-ruby#150, parity with kaleidl/kaleidl-rs#136; the
-  core pin moves to kaleidl-rs main 581c994):
+  core pin moves to kaleidl-rs main 375fa10):
   - Anchors: a `Labeller`'s optional `anchor` inline template pattern
     assigns each labeled element a document-unique anchor (collisions
     suffixed `-2`, `-3`, …; an empty render assigns none). `Label`
