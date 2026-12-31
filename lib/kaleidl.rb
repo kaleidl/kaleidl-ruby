@@ -51,6 +51,10 @@ module Kaleidl
   # convention profiles (`kaleidl profile list`, `kaleidl init`).
   autoload :Conventions, "kaleidl/conventions"
 
+  # The Metanorma flavor profile library: the testsuite's real flavor
+  # profiles (`kaleidl profile list --flavors`, `kaleidl init --flavor`).
+  autoload :Flavors, "kaleidl/flavors"
+
   # The `kaleidl` command line (exe/kaleidl).
   autoload :CLI, "kaleidl/cli"
 

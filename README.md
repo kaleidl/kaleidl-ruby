@@ -88,9 +88,12 @@ kaleidl verify iso_iec_label_style.yaml document.json --labels rendered.json  # 
 kaleidl diff old.yaml new.yaml document.json               # every differing label field and anchor
 kaleidl lint-document document.json                        # the document lint, without a profile
 kaleidl profile list                                      # the convention profile library (id, title, description)
+kaleidl profile list --flavors                            # the 36 Metanorma flavor profiles
 kaleidl profile list --json                               # the catalogue as a JSON array of {id, title, description}
 kaleidl init ietf-rfc                                     # write a convention's LML source to stdout
 kaleidl init legal --format yaml --out legal.yaml         # the YAML realization, to a file
+kaleidl init --flavor iso                                 # write a Metanorma flavor profile's LML source
+kaleidl init --flavor iso --format yaml --out iso.yaml    # the flavor's YAML realization, to a file
 kaleidl to-lml iso_iec_label_style.yaml                  # the canonical LML realization
 kaleidl validate iso_iec_label_style.yaml other.yaml     # load each profile; exit 1 on failure
 kaleidl lint iso_iec_label_style.yaml                    # the profile lint; exit 1 on an error finding
@@ -99,17 +102,27 @@ kaleidl version                                          # gem version and engin
 
 A profile path ending in `.yaml`/`.yml` parses as YAML, anything else as
 LML; with `--compiled` the path is a compiled profile (`kaleidl compile`)
-instead. `profile list` prints the convention profile library — the
-testsuite's `data/conventions.json` (schema `kaleidl-conventions/1`)
-embedded verbatim — in catalogue order: the seven conventions
+instead. `profile list` prints a profile catalogue in catalogue order:
+the convention profile library by default (or with `--conventions`) —
+the testsuite's `data/conventions.json` (schema
+`kaleidl-conventions/1`) embedded verbatim — with the seven conventions
 `ietf-rfc`, `ieee-sa`, `legal`, `patents`, `academic`, `book` and
-`markdown-docs`, one `<id><TAB><title><TAB><description>` line each
-(`--json` prints a JSON array of `{id, title, description}` entries
-instead). `init CONVENTION` writes the convention's profile source to
-stdout — the LML source by default, or its YAML realization with
-`--format yaml` — or to `FILE` with `--out`; an unknown convention exits
-2 naming the valid ids; the same catalogue is available in Ruby through
-`Kaleidl::Conventions.all` / `.find(id)` / `.ids`.
+`markdown-docs`; or, with `--flavors`, the 36 Metanorma flavor profiles
+embedded verbatim from the testsuite's `data/flavors.json` (schema
+`kaleidl-flavors/1`) — the real label-style profiles the Metanorma
+flavors ship. `--conventions` and `--flavors` are mutually exclusive.
+Each profile is one `<id><TAB><title><TAB><description>` line (a flavor
+description's line breaks collapsed to single spaces); `--json` prints a
+JSON array of `{id, title, description}` entries instead. `init
+CONVENTION` writes the convention's profile source to stdout — the LML
+source by default, or its YAML realization with `--format yaml` — or to
+`FILE` with `--out`; `init --flavor ID` does the same for a Metanorma
+flavor profile (`init` takes either a convention argument or `--flavor`,
+not both). An unknown convention or flavor exits 2 naming the valid ids;
+the catalogues are available in Ruby through `Kaleidl::Conventions.all`
+/ `.find(id)` / `.ids` and `Kaleidl::Flavors.all` / `.find(id)` /
+`.ids` (each record carrying `id`, `title`, `description`, `lml` and
+`yaml`, with `to_h`).
 
 The document is the testsuite vectors' JSON shape: a `root`
 element (or the bare element) with `id`, `type`, `context`,

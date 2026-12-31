@@ -4,6 +4,22 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- CLI: the Metanorma flavor profile library (kaleidl/kaleidl-ruby#159,
+  kaleidl/kaleidl-testsuite#133) — `kaleidl profile list --flavors
+  [--json]` prints the 36 embedded flavor profiles (`bipm`, `bsh`, …,
+  `wmo`) as `<id><TAB><title><TAB><description>` lines in catalogue
+  order (the multi-line descriptions' whitespace collapsed to single
+  spaces) or a JSON array of `{id, title, description}` entries;
+  `profile list` without the flag (or with `--conventions`) stays the
+  seven conventions, and `--conventions`/`--flavors` are mutually
+  exclusive. `kaleidl init --flavor ID [--format lml|yaml] [--out
+  FILE]` writes a flavor's source (default LML) to stdout or to FILE,
+  and an unknown id exits 2 naming the valid ids. `Kaleidl::Flavors`
+  loads the catalogue embedded verbatim from the testsuite's
+  `data/flavors.json` (schema `kaleidl-flavors/1`).
+
 ### Changed
 
 - Vectors synced to kaleidl-testsuite v0.1.12 (the Metanorma flavor
