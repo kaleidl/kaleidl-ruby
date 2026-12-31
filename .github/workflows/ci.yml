@@ -107,6 +107,8 @@ jobs:
         run: diff -r vectors kaleidl-testsuite/vectors
       - name: Install gem dependencies
         run: bundle install
+      - name: Check that CITATION.cff parses as YAML
+        run: ruby -ryaml -e 'YAML.load_file("CITATION.cff"); puts "CITATION.cff is valid YAML"'
       # Prove the rb-sys compile task builds the magnus extension.
       # Ruby 3.2's headers use `bool` without including stdbool.h, and
       # rb-sys falls back to bindgen for 3.2 (no pregenerated bindings),
@@ -123,6 +125,14 @@ jobs:
           RUST_TARGET: x86_64-pc-windows-gnu
       - name: Run the parity + surface suite
         run: bundle exec rspec
+        env:
+          RHOELLA_CLDR_DATA: ${{ github.workspace }}/rhoella-cldr/data
+      # Statement coverage of the Ruby-level specs via Ruby's stdlib
+      # Coverage (kaleidl/kaleidl-ruby#148): one leg runs the suite under
+      # tools/coverage.rb and publishes the summary to the job summary.
+      - name: Statement coverage of the Ruby-level specs (stdlib Coverage)
+        if: runner.os == 'Linux' && matrix.ruby == '3.4'
+        run: bundle exec ruby tools/coverage.rb
         env:
           RHOELLA_CLDR_DATA: ${{ github.workspace }}/rhoella-cldr/data
       # An extension must be safe to load after the host's threads exist
