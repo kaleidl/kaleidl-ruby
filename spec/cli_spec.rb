@@ -93,6 +93,41 @@ RSpec.describe Kaleidl::CLI do
       expect(manifest["note_single"]).to include("reference" => "Clause 2, NOTE", "labeller_id" => "note_labeller")
     end
 
+    it "prints the JSON-LD manifest with --format jsonld" do
+      status, output, = run_cli("label", profile, document, "--format", "jsonld")
+      expect(status).to eq(0)
+      engine = Kaleidl::Engine.new(Kaleidl.load_profile(profile))
+        .label(JSON.parse(File.read(document))["root"])
+      expect(output).to eq(engine.manifest_jsonld_json)
+      jsonld = JSON.parse(output)
+      golden_manifest = JSON.parse(File.read(File.join(VECTORS, "expected", "golden-tree-manifest.json")))
+      expect(jsonld.keys).to eq(%w[@context @type schema labels])
+      expect(jsonld["@type"]).to eq("LabelManifest")
+      expect(jsonld["schema"]).to eq("kaleidl-label-manifest-jsonld/1")
+      expect(jsonld["labels"].map { |entry| entry["element"] }).to eq(golden_manifest.keys)
+      jsonld["labels"].each do |entry|
+        expect(entry.keys)
+          .to eq(%w[@type element assignment reference hierarchical sequence_value position labeller_id anchor])
+        expect(entry.slice("assignment", "reference", "hierarchical", "sequence_value", "position",
+          "labeller_id", "anchor")).to eq(golden_manifest[entry["element"]])
+      end
+      expect(output).to start_with("{\n  \"@context\": {\n")
+      expect(output).to end_with("\n")
+    end
+
+    it "emits the empty JSON-LD envelope for a document that labels no element" do
+      doc = file_with({ "root" => { "id" => "doc", "type" => "document", "context" => "DocumentContext" } }, ".json")
+      status, output, = run_cli("label", profile, doc, "--format", "jsonld")
+      expect(status).to eq(0)
+      expect(JSON.parse(output)).to eq(
+        "@context" => { "@vocab" => "https://www.kaleidl.org/ns#", "labels" => { "@container" => "@list" } },
+        "@type" => "LabelManifest",
+        "schema" => "kaleidl-label-manifest-jsonld/1",
+        "labels" => []
+      )
+      expect(output).to end_with("\"labels\": []\n}\n")
+    end
+
     it "applies a host label catalog (--catalog): the -fr vector" do
       status, output, = run_cli(
         "label",
@@ -873,6 +908,19 @@ RSpec.describe Kaleidl::CLI do
       expect(manifest["c2"]["reference"]).to eq("Clause 2")
     end
 
+    it "includes anchor in label --format jsonld" do
+      status, output, = run_cli("label", anchor_profile, anchor_document, "--format", "jsonld")
+      expect(status).to eq(0)
+      entries = JSON.parse(output)["labels"].to_h { |entry| [entry["element"], entry] }
+      expect(entries.keys).to eq(%w[c1 c2])
+      expect(entries["c1"]["anchor"]).to eq("clause-1")
+      expect(entries["c2"]["anchor"]).to eq("clause-2")
+      expect(entries["c1"]["assignment"]).to eq("1")
+      expect(entries["c2"]["reference"]).to eq("Clause 2")
+      expect(entries["c1"].keys)
+        .to eq(%w[@type element assignment reference hierarchical sequence_value position labeller_id anchor])
+    end
+
     it "keeps the plain label map to its two forms" do
       status, output, = run_cli("label", anchor_profile, anchor_document)
       expect(status).to eq(0)
@@ -1160,6 +1208,14 @@ RSpec.describe Kaleidl::CLI do
       expect(output).to include("usage: kaleidl <command>")
     end
 
+    it "names the JSON-LD format in the label usage" do
+      status, output, = run_cli("help")
+      expect(status).to eq(0)
+      expect(output).to include("label [--catalog FILE] [--format json|text|manifest|jsonld] [--compiled] PROFILE DOCUMENT")
+      expect(output).to include("jsonld prints that manifest")
+      expect(output).to include("as a JSON-LD document (kaleidl-label-manifest-jsonld/1)")
+    end
+
     it "names the profile list and init commands in the usage" do
       status, output, = run_cli("help")
       expect(status).to eq(0)
@@ -1187,6 +1243,16 @@ RSpec.describe Kaleidl::CLI do
       expect(status.exitstatus).to eq(0)
       manifest = JSON.parse(out)
       expect(manifest.transform_values { |entry| entry.slice("assignment", "reference") }).to eq(expected)
+    end
+
+    it "prints the JSON-LD manifest of golden-tree.json with --format jsonld" do
+      out, err, status = run_exe("label", profile, document, "--format", "jsonld")
+      expect(err).to be_empty
+      expect(status.exitstatus).to eq(0)
+      jsonld = JSON.parse(out)
+      expect(jsonld.keys).to eq(%w[@context @type schema labels])
+      golden_manifest = JSON.parse(File.read(File.join(VECTORS, "expected", "golden-tree-manifest.json")))
+      expect(jsonld["labels"].map { |entry| entry["element"] }).to eq(golden_manifest.keys)
     end
 
     it "exits 1 on a missing document, saying why" do

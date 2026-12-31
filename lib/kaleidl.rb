@@ -32,6 +32,10 @@ module Kaleidl
   # The output of a labeling run: labels and anchors keyed by element id.
   autoload :Result, "kaleidl/result"
 
+  # The JSON-LD projection of the label manifest
+  # (kaleidl-label-manifest-jsonld/1).
+  autoload :ManifestJsonld, "kaleidl/manifest_jsonld"
+
   # One element's failure in an error-tolerant labeling run
   # ({Kaleidl::Engine#label_report}).
   autoload :LabelError, "kaleidl/label_error"
@@ -224,7 +228,8 @@ module Kaleidl
     def warm!
       VERSION
       [RactorSupport, Context, ContentElement, Instance, Profile, Label,
-       Result, LabelError, LabelReport, DocumentFinding, Engine].each(&:name)
+       Result, ManifestJsonld, LabelError, LabelReport, DocumentFinding,
+       Engine].each(&:name)
       Diagnostics.warm!
       self
     end

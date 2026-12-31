@@ -10,11 +10,13 @@ Gem::Specification.new do |spec|
   spec.authors = ["Ribose Inc."]
   spec.email = ["open.source@ribose.com"]
 
-  spec.summary = "MN 112 (LADL) labeling engine for Ruby, through a magnus extension."
-  spec.description = "The kaleidl Ruby runtime: the MN 112 (LADL) labeling engine " \
-                     "(profile loading, Engine labeling over content trees, sequence " \
-                     "evaluation and the MN 112 default sequence registry) compiled as " \
-                     "a magnus/rb-sys Rust extension over the kaleidl-rs core."
+  spec.summary = "MN 112 (LADL) declarative document labeling and numbering engine for Ruby, " \
+                 "deterministic across Ruby, Python, Rust and TypeScript."
+  spec.description = "The kaleidl Ruby runtime: the MN 112 (LADL) declarative document " \
+                     "labeling and numbering engine — clauses, annexes, figures, tables, notes " \
+                     "and cross-references, with deterministic labels and provenance — compiled " \
+                     "as a magnus/rb-sys Rust extension over the kaleidl-rs core and producing " \
+                     "the same results as the Python, Rust and TypeScript runtimes."
   spec.homepage = "https://www.kaleidl.org"
   spec.license = "MIT"
 

@@ -132,6 +132,23 @@ module Kaleidl
       data.empty? ? "{}\n" : "#{JSON.pretty_generate(data)}\n".freeze
     end
 
+    # The label manifest of the last {#label}, {#relabel} or
+    # {#label_report} run as a JSON-LD document ({Result#manifest_jsonld}),
+    # schema `kaleidl-label-manifest-jsonld/1`: the fixed JSON-LD
+    # envelope with the manifest's records projected as ElementLabels in
+    # manifest order. A frozen Hash, Ractor-shareable read-only content;
+    # the envelope is emitted with `labels: []` before any run.
+    def manifest_jsonld
+      ManifestJsonld.project(manifest)
+    end
+
+    # The JSON-LD manifest as pretty-printed JSON (2-space indent) with a
+    # trailing newline ({Result#manifest_jsonld_json}), frozen; the
+    # envelope is always emitted, with `"labels": []` before any run.
+    def manifest_jsonld_json
+      ManifestJsonld.serialize(manifest)
+    end
+
     private
 
     # The native result maps are unordered; key them by the tree's
