@@ -42,5 +42,22 @@ module Kaleidl
       data = manifest
       data.empty? ? "{}\n" : "#{JSON.pretty_generate(data)}\n".freeze
     end
+
+    # The label manifest as a JSON-LD document
+    # (kaleidl/kaleidl-ruby#169, schema `kaleidl-label-manifest-jsonld/1`):
+    # the fixed JSON-LD envelope with this manifest's records projected
+    # as ElementLabels in manifest order. A frozen Hash, Ractor-shareable
+    # read-only content; an empty manifest still emits the envelope with
+    # `labels: []`.
+    def manifest_jsonld
+      ManifestJsonld.project(manifest)
+    end
+
+    # The JSON-LD manifest as pretty-printed JSON (2-space indent) with a
+    # trailing newline, frozen; the envelope is always emitted, with
+    # `"labels": []` for an empty manifest.
+    def manifest_jsonld_json
+      ManifestJsonld.serialize(manifest)
+    end
   end
 end
