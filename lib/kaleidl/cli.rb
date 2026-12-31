@@ -15,7 +15,8 @@ module Kaleidl
             label the document tree with the profile; prints the labels
             keyed by element id (assignment and reference); manifest adds
             each label's provenance: hierarchical path, sequence_value,
-            position and labeller_id; --compiled reads a compiled profile
+            position, labeller_id and anchor; --compiled reads a compiled
+            profile
         verify [--labels FILE] [--catalog FILE] [--format text|json] [--compiled] PROFILE DOCUMENT
             re-label the document and check the labels the document
             carries — each element's "label" (or "kaleidl-assignment" /
@@ -38,6 +39,19 @@ module Kaleidl
             with --format text, a {path: [findings]} JSON object with
             --format json, or SARIF 2.1.0 JSON with --sarif (Precono.to_sarif);
             exits 1 on any "error" finding
+        diff [--format text|json] OLD_PROFILE NEW_PROFILE DOCUMENT
+            label the document under both profiles and report every
+            element id whose assignment, reference, hierarchical label
+            or anchor differs; --format json prints {"changes": [...]}
+            with element, field, old and new (null on a side that labels
+            no such element); elements follow the new profile's document
+            order, old-profile-only ids after them
+        lint-document [--format text|json|sarif] DOCUMENT
+            lint the content tree without a profile: missing and
+            duplicate element ids, self and dangling targets; one finding
+            per line (code, severity, element, message) with --format
+            text, an array of findings with --format json, or SARIF 2.1.0
+            JSON with --format sarif (Precono.to_sarif)
         version
             the gem version and the engine (core) version
 
@@ -69,6 +83,8 @@ module Kaleidl
       when "to-lml" then to_lml(rest)
       when "validate" then validate(rest)
       when "lint" then lint(rest)
+      when "diff" then diff(rest)
+      when "lint-document" then lint_document(rest)
       when "version", "--version", "-v" then version
       when "help", "--help", "-h" then $stdout.puts(USAGE) || 0
       when nil then raise Failure.new("no command given (see `kaleidl help`)", 2)
@@ -238,9 +254,11 @@ module Kaleidl
       entry = { "id" => id, "kind" => kind, "found" => found_label }
       if expected_label
         entry["expected"] = { "assignment" => expected_label.value, "reference" => expected_label.reference }
-        entry["provenance"] = manifest_entry(expected_label).slice(
+        provenance = manifest_entry(expected_label).slice(
           "hierarchical", "sequence_value", "position", "labeller_id"
         )
+        provenance["anchor"] = expected_label.anchor unless expected_label.anchor.nil?
+        entry["provenance"] = provenance
       else
         entry["expected"] = nil
         entry["provenance"] = nil
@@ -252,22 +270,25 @@ module Kaleidl
       provenance = entry["provenance"] || {}
       found = entry["found"] || {}
       expected_label = entry["expected"] || {}
-      [
+      cells = [
         entry["kind"], entry["id"],
         "found=#{found['assignment']}", "expected=#{expected_label['assignment']}",
         "found_reference=#{found['reference']}", "expected_reference=#{expected_label['reference']}",
         "labeller=#{provenance['labeller_id']}", "hierarchical=#{provenance['hierarchical']}",
         "sequence_value=#{provenance['sequence_value']}", "position=#{provenance['position']}"
-      ].join("\t")
+      ]
+      cells << "anchor=#{provenance['anchor']}" if provenance.key?("anchor")
+      cells.join("\t")
     end
 
     # The full provenance record of one label, the same shape the core's
-    # `manifest` bin prints (kaleidl/kaleidl-rs#85).
+    # `manifest` bin prints (kaleidl/kaleidl-rs#85, anchor since #136).
     def manifest_entry(label)
       {
         "assignment" => label.value, "reference" => label.reference,
         "hierarchical" => label.hierarchical, "sequence_value" => label.sequence_value,
-        "position" => label.position, "labeller_id" => label.labeller_id
+        "position" => label.position, "labeller_id" => label.labeller_id,
+        "anchor" => label.anchor
       }
     end
 
@@ -309,7 +330,8 @@ module Kaleidl
 
       element = Kaleidl::ContentElement.new(
         id: node["id"], type: node["type"], context: node["context"],
-        definition: node["definition"], number: node["number"]
+        definition: node["definition"], number: node["number"],
+        target: node["target"]
       )
       (node["children"] || []).each { |child| element.add_child(build_element(child)) }
       element
@@ -375,6 +397,123 @@ module Kaleidl
         end
       end
       findings.values.flatten.any? { |finding| finding["severity"] == "error" } ? 1 : 0
+    end
+
+    # `kaleidl diff`: label the document under two profiles and report
+    # every differing field (assignment, reference, hierarchical,
+    # anchor) per element id (kaleidl/kaleidl-rs#136). Elements follow
+    # the new profile's document order; ids only the old profile labels
+    # follow, in the old profile's document order.
+    def diff(argv)
+      format = "text"
+      OptionParser.new do |opts|
+        opts.banner = "usage: kaleidl diff [--format text|json] OLD_PROFILE NEW_PROFILE DOCUMENT"
+        opts.on("--format FORMAT", %w[text json], "text (default) or json") { |v| format = v }
+      end.parse!(argv)
+      old_path, new_path, document_path = argv
+      unless old_path && new_path && document_path
+        raise Failure.new("usage: kaleidl diff [--format text|json] OLD_PROFILE NEW_PROFILE DOCUMENT", 2)
+      end
+
+      document = JSON.parse(File.read(document_path))
+      root = document.is_a?(Hash) && document.key?("root") ? document["root"] : document
+      tree = build_element(root)
+      old_engine = Kaleidl::Engine.new(load_profile_arg(old_path), {}).label(tree)
+      new_engine = Kaleidl::Engine.new(load_profile_arg(new_path), {}).label(tree)
+      changes = diff_changes(root, old_engine, new_engine)
+
+      if format == "json"
+        $stdout.puts JSON.generate({ "changes" => changes })
+      else
+        changes.each do |change|
+          $stdout.puts [change["element"], change["field"], change["old"] || "", change["new"] || ""].join("\t")
+        end
+      end
+      0
+    end
+
+    # Every differing field of every element id, in the order assignment,
+    # reference, hierarchical, anchor; a side that labels no such element
+    # (or has no anchor) contributes nil.
+    def diff_changes(root, old_engine, new_engine)
+      old_labels = old_engine.labels_by_element_id
+      new_labels = new_engine.labels_by_element_id
+      old_anchors = old_engine.anchors_by_element_id
+      new_anchors = new_engine.anchors_by_element_id
+      ids = plan_order_ids(root, new_labels, nil) +
+            plan_order_ids(root, old_labels, new_labels)
+      ids.each_with_object([]) do |id, changes|
+        old_label = old_labels[id]
+        new_label = new_labels[id]
+        [
+          ["assignment", old_label&.value, new_label&.value],
+          ["reference", old_label&.reference, new_label&.reference],
+          ["hierarchical", old_label&.hierarchical, new_label&.hierarchical],
+          ["anchor", old_anchors[id], new_anchors[id]]
+        ].each do |field, old_value, new_value|
+          next if old_value == new_value
+
+          changes << {
+            "element" => id, "field" => field,
+            "old" => old_value, "new" => new_value
+          }
+        end
+      end
+    end
+
+    # The element ids labeled by +labels+ in the document's plan
+    # (pre-order) order, a repeated id keeping its first position; ids
+    # present in +exclude+ are skipped.
+    def plan_order_ids(root, labels, exclude)
+      seen = {}
+      ids = []
+      walk_ids(root) do |id|
+        next if seen[id] || !labels.key?(id) || exclude&.key?(id)
+
+        seen[id] = true
+        ids << id
+      end
+      ids
+    end
+
+    # `kaleidl lint-document`: the document lint over a content tree,
+    # without a profile (kaleidl/kaleidl-rs#136).
+    def lint_document(argv)
+      format = "text"
+      OptionParser.new do |opts|
+        opts.banner = "usage: kaleidl lint-document [--format text|json|sarif] DOCUMENT"
+        opts.on("--format FORMAT", %w[text json sarif], "text (default), json or sarif") { |v| format = v }
+      end.parse!(argv)
+      document_path = argv.first
+      raise Failure.new("usage: kaleidl lint-document [--format text|json|sarif] DOCUMENT", 2) unless document_path
+
+      document = JSON.parse(File.read(document_path))
+      root = document.is_a?(Hash) && document.key?("root") ? document["root"] : document
+      findings = Kaleidl.lint_document(build_element(root))
+      case format
+      when "json"
+        $stdout.puts JSON.generate(findings.map { |finding| finding_entry(finding) })
+      when "sarif"
+        diagnostics = Kaleidl.document_lint_diagnostics(findings)
+        $stdout.puts JSON.generate(Precono.to_sarif(diagnostics))
+      else
+        findings.each do |finding|
+          $stdout.puts [
+            finding.code, finding.severity,
+            finding.element || "", finding.message
+          ].join("\t")
+        end
+      end
+      0
+    end
+
+    # One document-lint finding as the core's `{code, severity, element,
+    # message}` record (`element` null when absent).
+    def finding_entry(finding)
+      {
+        "code" => finding.code, "severity" => finding.severity,
+        "element" => finding.element, "message" => finding.message
+      }
     end
 
     def version

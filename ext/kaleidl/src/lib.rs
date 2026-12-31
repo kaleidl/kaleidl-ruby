@@ -14,12 +14,25 @@
 //!   typed profile the resolved style carries.
 //! - `Kaleidl::Native::Engine.label(profile, tree, labels = nil)` → a
 //!   Hash mapping element id → `Kaleidl::Label` (`value`, `reference`,
-//!   `hierarchical`, `sequence_value`, `position`, `labeller_id`;
-//!   nilable fields are nil), where `profile` is a `Kaleidl::Profile`
-//!   (a loader Hash is still accepted) and the tree is
+//!   `hierarchical`, `sequence_value`, `position`, `labeller_id`,
+//!   `anchor`; nilable fields are nil), where `profile` is a
+//!   `Kaleidl::Profile` (a loader Hash is still accepted) and the tree
+//!   is
 //!   `{ "id" =>, "type" =>, "context" =>, "number" =>, "children" => [ ... ] }`
 //!   (`"number"` is optional: an explicit sequence value, such as an
 //!   author's "3bis", that takes no counter position).
+//! - `Kaleidl::Native::Engine.label_report(profile, tree, labels = nil)`
+//!   → the error-tolerant labeling run (kaleidl/kaleidl-rs#136): a Hash
+//!   `{ "labels" =>, "anchors" =>, "errors" => }` — the labels that
+//!   rendered keyed by element id, their document-unique anchors keyed
+//!   by element id, and the per-element failures in document order as
+//!   `{ "element" => id-or-nil, "code" =>, "message" => }` Hashes.
+//! - `Kaleidl::Native::Session#anchors_by_element_id` → the anchors of
+//!   the last labeling (or relabel) run keyed by element id.
+//! - `Kaleidl::Native.lint_document(tree)` → the document-lint findings
+//!   of a content tree (no profile needed) as an Array of Hashes —
+//!   `code`, `severity`, `element` (nil when the finding names none)
+//!   and `message` — in depth-first pre-order.
 //! - `Kaleidl::Native.sequence_value(sequence_name_or_spec, position,
 //!   lookup_hash = nil)` → the rendered sequence value; a String names
 //!   a sequence (resolved through `lookup_hash` — the profile-declared
@@ -47,8 +60,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use kaleidl::{
-    builtin_sequence, sequence_value as core_sequence_value, Element, Engine, Instance,
-    Label, Profile,
+    builtin_sequence, lint_document as core_lint_document,
+    sequence_value as core_sequence_value, Element, Engine, Instance, Label, Profile,
 };
 
 /// The Ruby exception class `Kaleidl::<name>` (defined in `init`).
@@ -349,7 +362,8 @@ fn label_to_ruby(ruby: &Ruby, label: &Label, label_class: Value) -> Result<Value
             "hierarchical" => label.hierarchical.as_deref(),
             "sequence_value" => label.sequence_value.as_deref(),
             "position" => label.position,
-            "labeller_id" => label.labeller_id.as_deref()
+            "labeller_id" => label.labeller_id.as_deref(),
+            "anchor" => label.anchor.as_deref()
         ),),
     )
 }
@@ -495,6 +509,71 @@ fn labels_map_to_ruby(
     Ok(out)
 }
 
+// Element id → anchor string for a core anchors map.
+fn anchors_map_to_ruby(
+    ruby: &Ruby,
+    anchors: &HashMap<String, String>,
+) -> Result<RHash, Error> {
+    let out = ruby.hash_new();
+    for (id, anchor) in anchors {
+        out.aset(id.as_str(), anchor.as_str())?;
+    }
+    Ok(out)
+}
+
+// `Engine.label_report(profile, tree, labels = nil)` — the
+// error-tolerant labeling run (kaleidl/kaleidl-rs#136): the labels that
+// rendered, their anchors and the per-element failures, all keyed as
+// the core's the same way `label`'s result is.
+pub fn label_report(
+    ruby: &Ruby,
+    profile_value: Value,
+    tree: Value,
+    labels: Option<RHash>,
+) -> Result<RHash, Error> {
+    let profile = profile_from_value(ruby, profile_value)?;
+    let tree = element_from_value(ruby, tree)?;
+    let labels_map: HashMap<String, String> = match labels {
+        None => HashMap::new(),
+        Some(hash) => hash.to_hash_map().map_err(|err| engine_error(ruby, err))?,
+    };
+    let mut engine =
+        Engine::new(profile, labels_map).map_err(|err| core_error(ruby, err))?;
+    let report = engine.label_report(&tree);
+    let out = ruby.hash_new();
+    out.aset(
+        "labels",
+        labels_map_to_ruby(ruby, report.result.labels_by_element_id())?,
+    )?;
+    out.aset(
+        "anchors",
+        anchors_map_to_ruby(ruby, report.result.anchors_by_element_id())?,
+    )?;
+    let errors = ruby.ary_new();
+    for error in &report.errors {
+        let hash = ruby.hash_new();
+        match &error.element {
+            Some(element) => hash.aset("element", element.as_str())?,
+            None => hash.aset("element", ruby.qnil())?,
+        }
+        hash.aset("code", error.code.as_str())?;
+        hash.aset("message", error.message.as_str())?;
+        errors.push(hash)?;
+    }
+    out.aset("errors", errors)?;
+    Ok(out)
+}
+
+// `Engine.label_report` — Ruby arity with the optional labels dictionary,
+// like `Engine.label`.
+fn label_report_scan_args(ruby: &Ruby, args: &[Value]) -> Result<RHash, Error> {
+    let args =
+        scan_args::<(Value, Value), (Option<RHash>,), (), (), (), ()>(args)?;
+    let (profile, tree) = args.required;
+    let (labels,) = args.optional;
+    label_report(ruby, profile, tree, labels)
+}
+
 /// The child-index path a relabel takes: an Array of non-negative
 /// Integers from the tree root.
 fn path_from_value(ruby: &Ruby, value: Value) -> Result<Vec<usize>, Error> {
@@ -565,6 +644,10 @@ impl NativeSession {
     fn labels_by_element_id(ruby: &Ruby, this: &NativeSession) -> Result<RHash, Error> {
         labels_map_to_ruby(ruby, this.inner.borrow().result().labels_by_element_id())
     }
+
+    fn anchors_by_element_id(ruby: &Ruby, this: &NativeSession) -> Result<RHash, Error> {
+        anchors_map_to_ruby(ruby, this.inner.borrow().result().anchors_by_element_id())
+    }
 }
 
 // `Engine.label(profile, tree, labels = nil)` — Ruby arity with the
@@ -594,6 +677,28 @@ pub fn lint(ruby: &Ruby, profile_value: Value) -> Result<Value, Error> {
         match finding.instance {
             Some(name) => hash.aset("instance", name)?,
             None => hash.aset("instance", ruby.qnil())?,
+        }
+        hash.aset("message", finding.message)?;
+        out.push(hash)?;
+    }
+    Ok(out.as_value())
+}
+
+/// The document lint (kaleidl/kaleidl-rs#136): `kaleidl::lint_document`'s
+/// findings as an Array of Hashes — `code`, `severity` ("error" /
+/// "warning"), `element` (the element id, nil when the finding names
+/// none) and `message`, in depth-first pre-order.
+pub fn lint_document(ruby: &Ruby, tree: Value) -> Result<Value, Error> {
+    let tree = element_from_value(ruby, tree)?;
+    let findings = core_lint_document(&tree);
+    let out = ruby.ary_new();
+    for finding in findings {
+        let hash = ruby.hash_new();
+        hash.aset("code", finding.code)?;
+        hash.aset("severity", finding.severity)?;
+        match finding.element {
+            Some(element) => hash.aset("element", element)?,
+            None => hash.aset("element", ruby.qnil())?,
         }
         hash.aset("message", finding.message)?;
         out.push(hash)?;
@@ -680,9 +785,11 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     native.define_module_function("lookup_sequence", function!(lookup_sequence, 1))?;
     native.define_module_function("version", function!(version, 0))?;
     native.define_module_function("lint", function!(lint, 1))?;
+    native.define_module_function("lint_document", function!(lint_document, 1))?;
 
     let engine = native.define_module("Engine")?;
     engine.define_module_function("label", function!(label_scan_args, -1))?;
+    engine.define_module_function("label_report", function!(label_report_scan_args, -1))?;
 
     let session = native.define_class("Session", ruby.class_object())?;
     session.define_singleton_method("new", function!(NativeSession::create, 3))?;
@@ -690,6 +797,10 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     session.define_method(
         "labels_by_element_id",
         method!(NativeSession::labels_by_element_id, 0),
+    )?;
+    session.define_method(
+        "anchors_by_element_id",
+        method!(NativeSession::anchors_by_element_id, 0),
     )?;
 
     Ok(())

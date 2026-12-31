@@ -6,6 +6,39 @@ All notable changes to the `kaleidl` gem are documented here.
 
 ### Added
 
+- Anchors, document lint and error-tolerant labeling
+  (kaleidl/kaleidl-ruby#150, parity with kaleidl/kaleidl-rs#136; the
+  core pin moves to kaleidl-rs main 581c994):
+  - Anchors: a `Labeller`'s optional `anchor` inline template pattern
+    assigns each labeled element a document-unique anchor (collisions
+    suffixed `-2`, `-3`, …; an empty render assigns none). `Label`
+    carries `anchor`, `Engine#anchors_by_element_id` exposes them keyed
+    like `labels_by_element_id`, `relabel` recomputes them so the
+    incremental result equals a fresh label, and the manifest output
+    (`label --format manifest`) includes `anchor`; `verify` provenance
+    carries `anchor` when the profile assigns one.
+  - Document lint: `Kaleidl.lint_document(tree)` returns the findings of
+    the content tree without a profile as frozen `Kaleidl::DocumentFinding`
+    values (`code`, `severity`, `element`, `message`) —
+    `missing_element_id` (warning), `duplicate_element_id`, `self_target`
+    and `dangling_target` (errors) in depth-first pre-order, per element
+    in that fixed order — and
+    `Kaleidl.document_lint_diagnostics(findings)` maps them to public
+    Precono diagnostics with the `kaleidl.element` extension attribute.
+  - Error-tolerant labeling: `Engine#label_report(tree)` returns a
+    `Kaleidl::LabelReport` — the partial `Result` (`labels_by_element_id`
+    / `anchors_by_element_id`) and the `LabelError`s (`element`, `code`,
+    `message`) in document order; a planning failure yields an empty
+    result and one element-less error, and a clean run equals `label`.
+    `Kaleidl.label_error_diagnostics` / `LabelError#diagnostic` map a
+    failure to its Precono diagnostic.
+  - Precono: the `kaleidl` profile fragment declares the four
+    document-lint codes, the core error codes, and the `kaleidl.element`
+    extension (`public`, `Diagnostic`).
+  - CLI: `kaleidl diff OLD_PROFILE NEW_PROFILE DOCUMENT [--format
+    text|json]` compares assignment, reference, hierarchical and anchor
+    per element id; `kaleidl lint-document DOCUMENT [--format
+    text|json|sarif]` lints a content tree.
 - Downstream integration example: a Metanorma-style standard numbered by
   the Asciidoctor adapter (kaleidl/kaleidl-ruby#151) —
   `examples/metanorma_style/` carries `document.adoc` (Metanorma-flavoured

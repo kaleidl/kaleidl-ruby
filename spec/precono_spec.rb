@@ -215,6 +215,76 @@ RSpec.describe "Kaleidl Precono integration" do
     end
   end
 
+  describe "document lint and label-error diagnostics" do
+    it "declares the document-lint codes and the kaleidl.element extension" do
+      profile = Kaleidl.precono_profile
+      {
+        "KALEIDL_MISSING_ELEMENT_ID" => "warning",
+        "KALEIDL_DUPLICATE_ELEMENT_ID" => "error",
+        "KALEIDL_SELF_TARGET" => "error",
+        "KALEIDL_DANGLING_TARGET" => "error"
+      }.each do |code, severity|
+        entry = profile["codes"].fetch(code)
+        expect(entry["source"]).to eq("kaleidl")
+        expect(entry["default_severity"]).to eq(severity)
+        expect(entry["summary"]).to be_a(String)
+      end
+      extension = profile["extensions"]["kaleidl.element"]
+      expect(extension["type"]).to eq("string")
+      expect(extension["applies_to"]).to eq(["Diagnostic"])
+      expect(extension["classification"]).to eq("public")
+      expect(Precono.validate_profile(profile)).to be_empty
+    end
+
+    it "declares the core error codes a label error can carry" do
+      codes = Kaleidl.precono_profile["codes"]
+      %w[KALEIDL_ERROR KALEIDL_PARSE_ERROR KALEIDL_RESOLUTION_ERROR
+         KALEIDL_SEQUENCE_EXHAUSTED].each do |code|
+        expect(codes.dig(code, "default_severity")).to eq("error")
+      end
+    end
+
+    it "maps document-lint findings to public diagnostics with kaleidl.element metadata" do
+      tree = Kaleidl::ContentElement.new(
+        type: "document", id: "doc", children: [
+          Kaleidl::ContentElement.new(type: "clause", id: "loop", target: "loop"),
+          Kaleidl::ContentElement.new(type: "note", id: "")
+        ]
+      )
+      findings = Kaleidl.lint_document(tree)
+      diagnostics = Kaleidl.document_lint_diagnostics(findings)
+
+      expect(diagnostics.map(&:code)).to eq(%w[KALEIDL_SELF_TARGET KALEIDL_MISSING_ELEMENT_ID])
+      expect(diagnostics.map(&:classification)).to eq(%w[public public])
+      expect(diagnostics[0].metadata).to eq("kaleidl.element" => "loop")
+      expect(diagnostics[1].metadata).to be_nil
+      diagnostics.each do |diagnostic|
+        expect(
+          Precono.validate_with_registry(
+            "diagnostic", diagnostic.to_h, [Kaleidl.precono_profile]
+          ),
+        ).to be_empty
+      end
+    end
+
+    it "maps a LabelError to a valid public diagnostic carrying the element" do
+      error = Kaleidl::LabelError.new(
+        element: "r1", code: "KALEIDL_RESOLUTION_ERROR", message: "no target"
+      )
+      diagnostic = error.diagnostic
+
+      expect(diagnostic.code).to eq("KALEIDL_RESOLUTION_ERROR")
+      expect(diagnostic.severity).to eq("error")
+      expect(diagnostic.classification).to eq("public")
+      expect(diagnostic.metadata).to eq("kaleidl.element" => "r1")
+      expect(
+        Precono.validate_with_registry(
+          "diagnostic", diagnostic.to_h, [Kaleidl.precono_profile]
+        ),
+      ).to be_empty
+    end
+  end
+
   describe "channel logging" do
     it "emits a LogEvent on the declared kaleidl.profile channel when loading a profile" do
       Kaleidl::Diagnostics.with_channel_handler(sink) do

@@ -29,6 +29,20 @@ module Kaleidl
   # One element's assigned label — {Kaleidl::Engine} resolves these.
   autoload :Label, "kaleidl/label"
 
+  # The output of a labeling run: labels and anchors keyed by element id.
+  autoload :Result, "kaleidl/result"
+
+  # One element's failure in an error-tolerant labeling run
+  # ({Kaleidl::Engine#label_report}).
+  autoload :LabelError, "kaleidl/label_error"
+
+  # The outcome of {Kaleidl::Engine#label_report}: the partial result and
+  # the errors of the elements that failed.
+  autoload :LabelReport, "kaleidl/label_report"
+
+  # One document-lint finding — {Kaleidl.lint_document} returns these.
+  autoload :DocumentFinding, "kaleidl/document_finding"
+
   # The MN 112 labeling engine: a profile walks a content tree and
   # assigns each element its label.
   autoload :Engine, "kaleidl/engine"
@@ -129,6 +143,43 @@ module Kaleidl
       Diagnostics.lint_diagnostics(lint(profile))
     end
 
+    # Document lint (kaleidl/kaleidl-rs#136): structural findings over a
+    # content tree alone — no profile needed — as an Array of
+    # {Kaleidl::DocumentFinding} values in depth-first pre-order: +code+
+    # (+missing_element_id+, +duplicate_element_id+, +self_target+,
+    # +dangling_target+), +severity+ ("error" or "warning"), +element+
+    # (the element id, nil when the finding names none) and +message+.
+    # Per element the findings come in that fixed order.
+    def lint_document(tree)
+      Native.lint_document(tree).map do |finding|
+        DocumentFinding.new(
+          code: finding["code"], severity: finding["severity"],
+          element: finding["element"], message: finding["message"]
+        )
+      end.freeze
+    end
+
+    # The document-lint findings of {#lint_document} as
+    # Precono::Diagnostic values, one per finding: the finding code maps
+    # to its KALEIDL_* profile code, its severity and message are the
+    # finding's, and its element id is carried as the kaleidl.element
+    # metadata when present.
+    def document_lint_diagnostics(findings)
+      Diagnostics.document_lint_diagnostics(findings)
+    end
+
+    # The Precono::Diagnostic for one {Kaleidl::LabelError} of a
+    # {Kaleidl::Engine#label_report} run.
+    def label_error_diagnostic(error)
+      Diagnostics.label_error_diagnostic(error)
+    end
+
+    # The Precono::Diagnostic values for an Array of
+    # {Kaleidl::LabelError}s.
+    def label_error_diagnostics(errors)
+      Diagnostics.label_error_diagnostics(errors)
+    end
+
     # Precono provider API: the frozen kaleidl profile fragment and its
     # declared channels. A host aggregates them into a Precono::Registry.
     def precono_profile
@@ -165,7 +216,7 @@ module Kaleidl
     def warm!
       VERSION
       [RactorSupport, Context, ContentElement, Instance, Profile, Label,
-       Engine].each(&:name)
+       Result, LabelError, LabelReport, DocumentFinding, Engine].each(&:name)
       Diagnostics.warm!
       self
     end
