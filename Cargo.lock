@@ -245,8 +245,8 @@ dependencies = [
 
 [[package]]
 name = "kaleidl"
-version = "0.1.33"
-source = "git+https://github.com/kaleidl/kaleidl-rs?rev=9ba2802a32880919380605632b077cf537b419df#9ba2802a32880919380605632b077cf537b419df"
+version = "0.1.34"
+source = "git+https://github.com/kaleidl/kaleidl-rs?rev=b93663f9276337ed9e05f81cb5341c7284f0bd96#b93663f9276337ed9e05f81cb5341c7284f0bd96"
 dependencies = [
  "parsanol",
  "precono",
@@ -258,7 +258,7 @@ dependencies = [
 
 [[package]]
 name = "kaleidl_ruby"
-version = "0.1.44"
+version = "0.1.45"
 dependencies = [
  "kaleidl",
  "magnus",
@@ -318,6 +318,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "memmap2"
+version = "0.9.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "minimal-lexical"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -350,9 +359,9 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "parsanol"
-version = "1.8.24"
+version = "1.8.44"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f4b1e8de6741915ae168801e9cafc70bb43fd940cf5d695f117072cb7a45f431"
+checksum = "ab282e79eb80fbc66a376d37b05c3ead22c419ddfd0bac00657763d08225effd"
 dependencies = [
  "ahash",
  "getrandom 0.3.4",
@@ -370,9 +379,9 @@ dependencies = [
 
 [[package]]
 name = "parsanol-derive"
-version = "1.8.24"
+version = "1.8.44"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25a278a34d1a3952a42d7df6461af217c03482ed5364984b5529a6be64bdaad9"
+checksum = "037facd21d2d713799a59256ef2416a8ea0646e2173cec1a788b8e899231ab12"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -481,13 +490,13 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "rhoella"
-version = "0.3.63"
+version = "0.3.81"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b37bd84b21aeff2c9c15d24fc992b2a99fc924578ba4d69f2449b72460ad471c"
+checksum = "328576739460ae9cbe3a45970035ed48ffc01672f3da2cc96e205a9c26dbda92"
 dependencies = [
+ "memmap2",
  "serde",
  "serde_json",
- "unicode-normalization",
 ]
 
 [[package]]
@@ -637,12 +646,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tinyvec"
-version = "1.13.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
-
-[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -653,15 +656,6 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
-
-[[package]]
-name = "unicode-normalization"
-version = "0.1.26"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
-dependencies = [
- "tinyvec",
-]
 
 [[package]]
 name = "unsafe-libyaml"

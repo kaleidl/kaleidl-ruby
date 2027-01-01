@@ -2,6 +2,29 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.45] - 2027-01-01
+
+### Added
+
+- RubyGems Sigstore attestations (kaleidl/kaleidl-ruby#178): the release
+  job's `ruby/setup-ruby` now sets `rubygems: latest`, so `gem push` runs
+  on RubyGems 4.1+ and signs every pushed gem automatically through the
+  GitHub Actions OIDC token (the attestations API lists them at
+  `https://rubygems.org/api/v1/attestations/kaleidl-<version>.json`).
+- GitHub artifact attestations (kaleidl/kaleidl-ruby#178): the release
+  job generates a CycloneDX SBOM (anchore/sbom-action) and records
+  build-provenance and SBOM attestations for `pkg/*.gem` with
+  `actions/attest`; `README.md` documents the `gh attestation verify`
+  commands.
+
+### Changed
+
+- The magnus extension dependency floor moves to 0.10.0 (was 0.9.5;
+  magnus 0.10 removes the deprecated `old-api` feature and adds the
+  Ruby 4.1 embedding and `nogvl` APIs); `Cargo.lock` refreshed.
+- The conformance core pin moves to kaleidl-rs `b93663f9` (0.1.34);
+  `TESTSUITE_REF` stays `v0.1.16`.
+
 ## [0.1.44] - 2027-01-01
 
 ### Changed
