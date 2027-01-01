@@ -231,6 +231,12 @@ module KaleidlAsciidoctor
   class XrefLabels < Asciidoctor::Extensions::Postprocessor
     OPEN_XREF = '<a href="#'
     CLOSE_XREF = "</a>"
+    # StringScanner only learned String patterns in Ruby 3.4; the gem
+    # supports Ruby 3.1+, so scan with simple literal Regexps (linear:
+    # fixed strings, no quantifiers).
+    OPEN_XREF_RE = /<a href="#/
+    QUOTE_RE = /"/
+    CLOSE_XREF_RE = %r{</a>}
 
     def initialize(numbering)
       super()
@@ -254,9 +260,9 @@ module KaleidlAsciidoctor
       scanner = StringScanner.new(output)
       out = String.new(encoding: output.encoding)
       emitted = 0
-      while scanner.skip_until(OPEN_XREF)
+      while scanner.skip_until(OPEN_XREF_RE)
         start = scanner.pos - OPEN_XREF.bytesize
-        quoted = scanner.scan_until('"')
+        quoted = scanner.scan_until(QUOTE_RE)
         unless quoted
           # No closing quote of the id anywhere after the prefix: no
           # anchor can open (the literal prefix itself is left intact).
@@ -283,7 +289,7 @@ module KaleidlAsciidoctor
           emitted = tag_end
           next
         end
-        inner = scanner.scan_until(CLOSE_XREF)
+        inner = scanner.scan_until(CLOSE_XREF_RE)
         unless inner
           # No `</a>` remains anywhere after the opening tag; no later
           # candidate can close either, so leave the rest untouched.
