@@ -54,7 +54,7 @@ jobs:
     name: Preflight
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Registry versions are forever: refuse a dispatch whose number is
       # already on RubyGems (kaleidl/kaleidl-testsuite#94).
@@ -71,7 +71,7 @@ jobs:
       # and rewrites the lock whenever the ext manifest's floor outpaces
       # the committed lock. Fail early instead of silently floating the
       # shipped engine (the parsanol-ruby#205 pattern).
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: Assert the ext lock is consistent with the manifests
         run: cargo metadata --locked --format-version 1 > /dev/null
 
@@ -101,9 +101,9 @@ jobs:
           - x86_64-linux-gnu
           - x86_64-linux-musl
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
           ruby-version: "3.4"
 
@@ -157,7 +157,7 @@ jobs:
       # is passed directly because the --ruby-versions resolver would
       # read the rb_sys 0.9.130 pinned rake-compiler-dock 1.12.0 map,
       # which has no Ruby 4.1.
-      - uses: oxidize-rb/actions/cross-gem@v1
+      - uses: oxidize-rb/actions/cross-gem@ec90b4aa48795518d79be3f5cc478d1d7ccd02a8 # v1
         env:
           RUBY_CC_VERSION: "4.1.0:4.0.7:3.4.11:3.3.12:3.2.11"
         id: cross-gem
@@ -167,7 +167,7 @@ jobs:
           # when RCD_IMAGE selects the image; the value only names it.
           tag: "kaleidl-rcd-1.13.0"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: cross-gem-${{ matrix.ruby-platform }}
           path: pkg/*-${{ matrix.ruby-platform }}.gem
@@ -178,16 +178,16 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
           ruby-version: "3.4"
 
       - name: Install gem dependencies
         run: bundle install
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: cross-gem-*
           merge-multiple: true
@@ -202,7 +202,7 @@ jobs:
 
       - name: Configure RubyGems credentials (Trusted Publishing)
         if: ${{ !inputs.dry_run }}
-        uses: rubygems/configure-rubygems-credentials@v2.2.0
+        uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
 
       - name: Push the gems to rubygems.org
         if: ${{ !inputs.dry_run }}
