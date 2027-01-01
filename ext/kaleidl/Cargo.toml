@@ -15,7 +15,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-magnus = "0.9.5"
+magnus = "0.10.0"
 # rb_ext_ractor_safe — mark the extension Ractor-safe before defining
 # its methods (magnus does not wrap this one Ruby API).
 rb-sys = "0.9.130"

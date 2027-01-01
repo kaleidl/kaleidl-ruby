@@ -177,12 +177,21 @@ jobs:
     name: Release
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
           ruby-version: "3.4"
+          # RubyGems 4.1+ auto-attests gem pushes with Sigstore
+          # (kaleidl/kaleidl-ruby#178); the bundled RubyGems of Ruby 3.4
+          # does not.
+          rubygems: latest
 
       - name: Install gem dependencies
         run: bundle install
@@ -199,6 +208,29 @@ jobs:
 
       - name: List built gems
         run: ls -la pkg/
+
+      # CycloneDX SBOM of the repository dependency set (as in sbom.yml)
+      # and GitHub artifact attestations for the built gems and the SBOM
+      # (kaleidl/kaleidl-ruby#178).
+      - name: Generate the CycloneDX SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          format: cyclonedx-json
+          output-file: sbom.cdx.json
+          syft-version: v1.57.2
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Attest the gem build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: pkg/*.gem
+
+      - name: Attest the SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: pkg/*.gem
+          sbom-path: sbom.cdx.json
 
       - name: Configure RubyGems credentials (Trusted Publishing)
         if: ${{ !inputs.dry_run }}

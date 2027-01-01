@@ -519,6 +519,22 @@ it at runtime. The compiled extension (magnus/rb-sys over the kaleidl-rs
 core) is stateless and shared read-only; the rest is the Ruby standard
 library. Nothing else runs inside a worker Ractor.
 
+## Verifying releases
+
+Every release is published through Trusted Publishing and is attested:
+
+- **RubyGems attestations**: `gem push` on RubyGems 4.1+ signs each pushed
+  gem automatically with Sigstore; the attestations are listed at
+  `https://rubygems.org/api/v1/attestations/kaleidl-<version>.json`.
+- **GitHub artifact attestations**: the built gems and a CycloneDX SBOM carry
+  build-provenance and SBOM attestations signed by GitHub Actions:
+
+  ```sh
+  gh attestation verify kaleidl-<version>-<platform>.gem --repo kaleidl/kaleidl-ruby
+  gh attestation verify kaleidl-<version>-<platform>.gem --repo kaleidl/kaleidl-ruby \
+    --predicate-type https://cyclonedx.org/bom
+  ```
+
 ## Links
 
 - [Playground](https://www.kaleidl.org/playground) — try a profile in the browser
