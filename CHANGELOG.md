@@ -2,6 +2,39 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.46] - 2027-01-02
+
+### Added
+
+- Linear-time Asciidoctor xref postprocessing (kaleidl/kaleidl-ruby#181):
+  `KaleidlAsciidoctor::XrefLabels` scans the rendered HTML in one forward
+  pass instead of rescanning to the end for `</a>` from every unclosed
+  anchor through `gsub`, closing the CodeQL `rb/polynomial-redos` alert
+  while keeping the labelled, unlabelled (nested markup preserved) and
+  malformed-anchor behaviour. The scan uses fixed-string Regexp patterns
+  so it runs on Ruby 3.1–4.1; a regression spec covers 50,000 unclosed
+  anchors.
+- Release tags and GitHub Releases (kaleidl/kaleidl-ruby#182): after the
+  gems are pushed, the `release` workflow creates the annotated
+  `v<version>` tag on the release commit and a GitHub Release with the
+  version's `CHANGELOG.md` section as notes (with `GITHUB_TOKEN`;
+  `contents: write` on the release job only). `release-notes.yml`
+  (`workflow_dispatch`, `tag` input) backfills or refreshes the Release
+  for an existing tag.
+
+### Changed
+
+- The conformance core pin moves to kaleidl-rs `13a0c1d` (0.1.35): the
+  YAML loader moves from `serde_yaml_ng`/`unsafe-libyaml`
+  (RUSTSEC-2024-0449) to `yaml_serde` 0.10 over `libyaml-rs`, and the
+  core release adds release assets and engineering gates. `Cargo.lock`
+  drops `unsafe-libyaml` and `serde_yaml_ng` and adds `yaml_serde` and
+  `libyaml-rs`.
+- The testsuite pin `TESTSUITE_REF` moves to kaleidl-testsuite v0.1.17
+  (vector content unchanged; the snapshot adds the compiled-profile
+  schema `kaleidl-profile-compiled/1`, its fixture snapshots and docs,
+  and a refreshed API-parity matrix).
+
 ## [0.1.45] - 2027-01-01
 
 ### Added
