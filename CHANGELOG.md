@@ -2,6 +2,16 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.44] - 2027-01-01
+
+### Changed
+
+- The core pin moves to kaleidl-rs 0.1.33 (`9ba2802`, the wave-8
+  core); no Ruby API or engine changes. The testsuite pin `TESTSUITE_REF`
+  moves to kaleidl-testsuite v0.1.16 (vector content unchanged; the
+  snapshot adds the SMART Information Model 2.1 crosswalk
+  documentation).
+
 ## [0.1.43] - 2027-01-01
 
 ### Added
