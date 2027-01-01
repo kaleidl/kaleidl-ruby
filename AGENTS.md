@@ -89,7 +89,12 @@ bundle exec rake gem:native:any       # same, via rake gem:platform:any gem
 - Publishing goes through the `release` workflow (`workflow_dispatch`,
   `dry_run` input): it cross-builds the platform gems through rb-sys-dock,
   packages the source gem, and pushes via RubyGems Trusted Publishing. It
-  refuses a version already claimed. Never publish by hand.
+  refuses a version already claimed. After the push it creates the
+  annotated `v<version>` tag on the release commit and a GitHub Release
+  from the version's `CHANGELOG.md` section, with `GITHUB_TOKEN` (so no
+  other workflow is chain-triggered). `release-notes.yml`
+  (`workflow_dispatch`, `tag` input) backfills or refreshes the GitHub
+  Release for an existing tag. Never publish by hand.
 
 ### Commits and pull requests
 

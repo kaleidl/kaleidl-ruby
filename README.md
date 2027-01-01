@@ -521,7 +521,18 @@ library. Nothing else runs inside a worker Ractor.
 
 ## Verifying releases
 
-Every release is published through Trusted Publishing and is attested:
+Every release is tagged, has a GitHub Release, is published through Trusted
+Publishing, and is attested:
+
+- **Tag and GitHub Release**: each published version carries an annotated
+  `v<version>` tag on its release commit and a GitHub Release whose notes
+  are that version's section of [`CHANGELOG.md`](CHANGELOG.md). Both are
+  created by the `release` workflow with `GITHUB_TOKEN` after the gems are
+  pushed. To create or refresh the release for an existing tag:
+
+  ```sh
+  gh workflow run release-notes.yml -f tag=v<version>
+  ```
 
 - **RubyGems attestations**: `gem push` on RubyGems 4.1+ signs each pushed
   gem automatically with Sigstore; the attestations are listed at
