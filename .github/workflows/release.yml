@@ -178,7 +178,10 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      # contents: write is for the annotated `v<version>` tag and the
+      # GitHub Release created after the gems are pushed
+      # (kaleidl/kaleidl-ruby#182).
+      contents: write
       id-token: write
       attestations: write
       artifact-metadata: write
@@ -258,3 +261,52 @@ jobs:
             fi
           done
           exit "$final_rc"
+
+      # Map the published version to its release commit: an annotated
+      # `v<version>` tag on the commit this workflow checked out (the
+      # release PR's merge commit) and a GitHub Release whose notes are
+      # the version's CHANGELOG.md section (kaleidl/kaleidl-ruby#182).
+      #
+      # Both are created with GITHUB_TOKEN (the checkout's persisted
+      # credential for the tag push, `github.token` for gh). Events
+      # created with GITHUB_TOKEN do not trigger other workflows, so the
+      # tag and release do not chain-start ci.yml, sbom.yml or
+      # scorecard.yml. Existing tag/release are verified/updated so a
+      # re-dispatch stays idempotent.
+      - name: Tag the release and create the GitHub Release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^  VERSION = "\(.*\)"$/\1/p' lib/kaleidl/version.rb)
+          tag="v$version"
+          awk -v header="## [$version]" '
+            index($0, header) == 1 { found = 1; next }
+            found && index($0, "## [") == 1 { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::error title=Missing changelog::No CHANGELOG.md section for $version"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            remote_commit=$(git ls-remote origin "refs/tags/$tag^{}" | awk '{print $1}')
+            head_commit=$(git rev-parse HEAD)
+            if [ "$remote_commit" != "$head_commit" ]; then
+              echo "::error title=Tag mismatch::$tag points at $remote_commit, expected the release commit $head_commit"
+              exit 1
+            fi
+            echo "::notice title=Tag exists::$tag already points at the release commit $head_commit."
+          else
+            git tag -a "$tag" -m "kaleidl $version"
+            git push origin "refs/tags/$tag"
+          fi
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release edit "$tag" --title "$tag" --notes-file release-notes.md
+          else
+            gh release create "$tag" --verify-tag --title "$tag" --notes-file release-notes.md
+          fi

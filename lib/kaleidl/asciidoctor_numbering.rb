@@ -46,6 +46,7 @@
 
 require "asciidoctor"
 require "kaleidl"
+require "strscan"
 
 module KaleidlAsciidoctor
   # Asciidoctor computes a block's caption in the parser (its own
@@ -228,18 +229,80 @@ module KaleidlAsciidoctor
   # `Clause 1`, `1.1`, `Annex A`. Targets outside the labels keep
   # Asciidoctor's text. Reads the labels after the Treeprocessor ran.
   class XrefLabels < Asciidoctor::Extensions::Postprocessor
+    OPEN_XREF = '<a href="#'
+    CLOSE_XREF = "</a>"
+    # StringScanner only learned String patterns in Ruby 3.4; the gem
+    # supports Ruby 3.1+, so scan with simple literal Regexps (linear:
+    # fixed strings, no quantifiers).
+    OPEN_XREF_RE = /<a href="#/
+    QUOTE_RE = /"/
+    CLOSE_XREF_RE = %r{</a>}
+
     def initialize(numbering)
       super()
       @numbering = numbering
     end
 
+    # Rewrites every `<a href="#id">...</a>` anchor in one forward pass.
+    # The former `gsub(%r{<a href="#([^"]+)">(.*?)</a>}m)` rescanned to the
+    # end of the output for `</a>` from each unclosed `<a href="#...">` —
+    # polynomial time on hostile HTML (CodeQL rb/polynomial-redos,
+    # kaleidl/kaleidl-ruby#181). Here the string is scanned with a
+    # monotonically advancing pointer; each byte is visited a bounded
+    # number of times, so the postprocessor is linear in the output size.
+    #
+    # Behaviour is unchanged: a labelled target's link text becomes its
+    # reference label (replacing any nested markup), an unlabelled target
+    # keeps its inner text verbatim, and the first `</a>` after the opening
+    # tag closes the link.
     def process(_document, output)
       labels = @numbering.reference_labels || {}
-      output.gsub(%r{<a href="#([^"]+)">(.*?)</a>}m) do
-        match = Regexp.last_match
-        label = labels[match[1]]
-        %(<a href="##{match[1]}">#{label || match[2]}</a>)
+      scanner = StringScanner.new(output)
+      out = String.new(encoding: output.encoding)
+      emitted = 0
+      while scanner.skip_until(OPEN_XREF_RE)
+        start = scanner.pos - OPEN_XREF.bytesize
+        quoted = scanner.scan_until(QUOTE_RE)
+        unless quoted
+          # No closing quote of the id anywhere after the prefix: no
+          # anchor can open (the literal prefix itself is left intact).
+          break
+        end
+        id = quoted.delete_suffix('"')
+        quote_pos = scanner.pos - 1
+        if scanner.peek(1) != ">"
+          # The first quote after the prefix is not followed by `>`: the
+          # candidate fails. Only starts whose own prefix overlaps this
+          # quote (the 10-byte window ending at it) can still succeed, so
+          # commit the text before that window and resume there.
+          resume = [quote_pos - (OPEN_XREF.bytesize - 1), start + 1].max
+          out << output.byteslice(emitted, resume - emitted)
+          emitted = resume
+          scanner.pos = resume
+          next
+        end
+        scanner.pos += 1 # consume the `>`
+        tag_end = scanner.pos
+        if id.empty?
+          # `<a href="#">` has no id ([^"]+); not an anchor to rewrite.
+          out << output.byteslice(emitted, tag_end - emitted)
+          emitted = tag_end
+          next
+        end
+        inner = scanner.scan_until(CLOSE_XREF_RE)
+        unless inner
+          # No `</a>` remains anywhere after the opening tag; no later
+          # candidate can close either, so leave the rest untouched.
+          break
+        end
+        out << output.byteslice(emitted, start - emitted)
+        out << OPEN_XREF << id << '">'
+        out << (labels[id] || inner.delete_suffix(CLOSE_XREF))
+        out << CLOSE_XREF
+        emitted = scanner.pos
       end
+      out << output.byteslice(emitted, output.bytesize - emitted)
+      out
     end
   end
 

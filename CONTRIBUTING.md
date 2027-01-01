@@ -51,7 +51,13 @@ number and bumps `lib/kaleidl/version.rb`, `ext/kaleidl/Cargo.toml` and
 `Cargo.lock` in a PR together with the changelog entry. Publishing goes
 through the `release` workflow (`workflow_dispatch`), which cross-builds
 the platform gems and pushes them to rubygems.org via Trusted Publishing.
-Never publish by hand and never pick a version number unasked.
+After the push it creates the annotated tag `v<version>` on the release
+commit and a GitHub Release whose notes are the version's section of
+`CHANGELOG.md` (both with `GITHUB_TOKEN`, so they do not chain-trigger
+other workflows; the version must have a `CHANGELOG.md` section). To
+backfill a GitHub Release for an existing tag, dispatch `release-notes.yml`
+with `-f tag=v<version>`. Never publish by hand and never pick a version
+number unasked.
 
 ## Docs
 

@@ -112,6 +112,21 @@ RSpec.describe KaleidlAsciidoctor::Numbering do
     expect(html).to include('<a href="#annex_a">Annex A</a>')
   end
 
+  it "keeps nested markup in an unlabelled xref and labels a labelled one" do
+    source = <<~ADOC
+      = Specification
+      :sectnums!:
+
+      [[scope]]
+      == Scope
+
+      See <<foreign,the *bold* clause>> and <<scope>>.
+    ADOC
+    html = Asciidoctor.convert(source, safe: :safe, extension_registry: KaleidlAsciidoctor.registry(profile))
+    expect(html).to include('<a href="#foreign">the <strong>bold</strong> clause</a>')
+    expect(html).to include('<a href="#scope">Clause 1</a>')
+  end
+
   it "runs as an Asciidoctor extension and renders the labels in the HTML" do
     html = Asciidoctor.convert(adoc, safe: :safe, extension_registry: KaleidlAsciidoctor.registry(profile))
     expect(html).to include("1 Scope</h2>")
@@ -207,6 +222,61 @@ RSpec.describe KaleidlAsciidoctor::Numbering do
       html = Asciidoctor.convert("== Scope\n", safe: :safe)
       expect(html).to include("Scope</h2>")
       expect(html).not_to include("1 Scope")
+    end
+  end
+
+  # The xref postprocessor's anchor rewrite (kaleidl/kaleidl-ruby#181).
+  describe KaleidlAsciidoctor::XrefLabels do
+    let(:labels) { { "scope" => "Clause 1", "annex_a" => "Annex A" } }
+    let(:numbering) { Struct.new(:reference_labels).new(labels) }
+    subject(:postprocessor) { described_class.new(numbering) }
+
+    def xrefs(html)
+      postprocessor.process(nil, html)
+    end
+
+    it "replaces a labelled target's text with its reference label" do
+      expect(xrefs('<p>See <a href="#scope">Scope</a>.</p>'))
+        .to eq('<p>See <a href="#scope">Clause 1</a>.</p>')
+    end
+
+    it "replaces nested markup inside a labelled target" do
+      expect(xrefs('<a href="#scope">the <strong>bold</strong> clause</a>'))
+        .to eq('<a href="#scope">Clause 1</a>')
+    end
+
+    it "keeps an unlabelled target's inner text and nested markup" do
+      html = '<a href="#foreign">the <strong>bold</strong> clause</a>'
+      expect(xrefs(html)).to eq(html)
+    end
+
+    it "ends the link at the first closing tag and keeps the following text" do
+      expect(xrefs('<a href="#scope">x</a> and <a href="#annex_a">y</a>'))
+        .to eq('<a href="#scope">Clause 1</a> and <a href="#annex_a">Annex A</a>')
+    end
+
+    it "keeps a multiline anchor body" do
+      html = "<a href=\"#foreign\">line 1\nline 2</a>"
+      expect(xrefs(html)).to eq(html)
+    end
+
+    it "swallows a nested opening tag up to the first closing tag" do
+      html = '<a href="#scope">unclosed <a href="#annex_a">Annex</a>'
+      expect(xrefs(html)).to eq('<a href="#scope">Clause 1</a>')
+    end
+
+    it "leaves malformed and unclosed anchors untouched" do
+      html = '<a href="#">empty</a> <a href="#scope" class="x">nope</a> <a href="#scope">unclosed'
+      expect(xrefs(html)).to eq(html)
+    end
+
+    it "stays linear on thousands of unclosed anchors" do
+      hostile = '<a href="#!">a' * 50_000
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      result = xrefs(hostile)
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+      expect(result).to eq(hostile)
+      expect(elapsed).to be < 2.0
     end
   end
 end
