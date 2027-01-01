@@ -3,9 +3,9 @@ name: ci
 env:
   # The vendored vectors/ directory must stay byte-exact against this
   # kaleidl-testsuite tag (diffed below).
-  # v0.1.16, the SMART Information Model 2.1 crosswalk over the wave-6
-  # vectors; the pinned core is 0.1.33 (9ba2802) — the wave-8 release.
-  TESTSUITE_REF: v0.1.16
+  # v0.1.17, the compiled-profile schema and snapshot fixtures over the
+  # wave-6 vectors; the pinned core is 0.1.35 (13a0c1d).
+  TESTSUITE_REF: v0.1.17
 
 on:
   push:
