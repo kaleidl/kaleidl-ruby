@@ -21,8 +21,11 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: write
+# Least-privilege token: the workflow token starts with no permissions;
+# only the release-notes job takes contents: write, which is what
+# creating or editing the GitHub Release needs
+# (kaleidl/kaleidl-ruby#186).
+permissions: {}
 
 concurrency:
   group: release-notes
@@ -32,6 +35,8 @@ jobs:
   release-notes:
     name: GitHub Release from CHANGELOG
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
