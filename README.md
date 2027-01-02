@@ -522,7 +522,7 @@ library. Nothing else runs inside a worker Ractor.
 ## Verifying releases
 
 Every release is tagged, has a GitHub Release, is published through Trusted
-Publishing, and is attested:
+Publishing, carries a signed checksum manifest, and is attested:
 
 - **Tag and GitHub Release**: each published version carries an annotated
   `v<version>` tag on its release commit and a GitHub Release whose notes
@@ -532,6 +532,33 @@ Publishing, and is attested:
 
   ```sh
   gh workflow run release-notes.yml -f tag=v<version>
+  ```
+
+- **Signed checksum manifest**: each release carries `SHA256SUMS` — the
+  SHA-256 digest of every gem published for the version (the source gem
+  and each platform gem, read from the RubyGems versions API) — and
+  `SHA256SUMS.sigstore.json`, its keyless Sigstore bundle. The `sign`
+  job of the `release` workflow signs the manifest with `cosign
+  sign-blob` under the workflow's GitHub OIDC identity and attaches both
+  files. Download and verify them, then check the gems you downloaded:
+
+  ```sh
+  gh release download v<version> -p 'SHA256SUMS*'
+  cosign verify-blob \
+    --bundle SHA256SUMS.sigstore.json \
+    --certificate-identity-regexp '^https://github.com/kaleidl/kaleidl-ruby/' \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    SHA256SUMS
+  sha256sum -c SHA256SUMS --ignore-missing
+  ```
+
+  The listed digests are the ones RubyGems serves (`sha` in
+  `https://rubygems.org/api/v1/versions/kaleidl.json`), so each row can
+  also be compared with the gem's page on rubygems.org. To backfill the
+  assets of an existing release, dispatch the workflow from main:
+
+  ```sh
+  gh workflow run sign-release.yml -f tag=v<version>
   ```
 
 - **RubyGems attestations**: `gem push` on RubyGems 4.1+ signs each pushed
