@@ -2,6 +2,20 @@
 
 All notable changes to the `kaleidl` gem are documented here.
 
+## [0.1.47] - 2027-01-02
+
+### Changed
+
+- The conformance core pin moves to kaleidl-rs `fd7cdce` (0.1.36): the
+  dependency floors refresh to `rhoella` 0.3.83 and `parsanol` 1.8.45,
+  and the core release adds signed release manifests with keyless
+  Sigstore signatures. `Cargo.lock` carries `kaleidl` 0.1.36 on the
+  `yaml_serde`/`libyaml-rs` YAML backend, with no
+  `unsafe-libyaml`/`serde_yaml_ng`.
+- The testsuite pin `TESTSUITE_REF` moves to kaleidl-testsuite v0.1.18
+  (vector content unchanged; the snapshot adds the Atheris fuzz target
+  for the Python LML parsers and signed snapshot releases).
+
 ## [0.1.46] - 2027-01-02
 
 ### Added
