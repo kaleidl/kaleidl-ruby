@@ -565,10 +565,18 @@ Publishing, carries a signed checksum manifest, and is attested:
   gem automatically with Sigstore; the attestations are listed at
   `https://rubygems.org/api/v1/attestations/kaleidl-<version>.json`.
 - **GitHub artifact attestations**: the built gems and a CycloneDX SBOM carry
-  build-provenance and SBOM attestations signed by GitHub Actions:
+  build-provenance and SBOM attestations signed by GitHub Actions. Each
+  release also carries `kaleidl-<version>.intoto.jsonl`, the concatenated
+  attestation bundles downloaded with `gh attestation download` for every gem
+  published for the version (a gem with no attestation is reported and
+  skipped by `sign-release.yml`). Download the bundles and verify a gem,
+  online or offline against the asset:
 
   ```sh
-  gh attestation verify kaleidl-<version>-<platform>.gem --repo kaleidl/kaleidl-ruby
+  gh release download v<version> -p 'kaleidl-*.intoto.jsonl'
+  gh attestation verify kaleidl-<version>.gem --repo kaleidl/kaleidl-ruby
+  gh attestation verify kaleidl-<version>.gem --repo kaleidl/kaleidl-ruby \
+    --bundle kaleidl-<version>.intoto.jsonl
   gh attestation verify kaleidl-<version>-<platform>.gem --repo kaleidl/kaleidl-ruby \
     --predicate-type https://cyclonedx.org/bom
   ```

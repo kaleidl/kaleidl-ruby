@@ -1,7 +1,8 @@
 name: sign-release
 
-# Attaches a checksum manifest and its keyless Sigstore signature to an
-# existing GitHub Release (kaleidl/kaleidl-ruby#185).
+# Attaches a checksum manifest, its keyless Sigstore signature, and the
+# published gems' build attestations to an existing GitHub Release
+# (kaleidl/kaleidl-ruby#185, kaleidl/kaleidl-ruby#194).
 #
 # SHA256SUMS lists the SHA-256 digest of every gem published for the
 # version on rubygems.org (the source gem plus one row per platform
@@ -12,6 +13,14 @@ name: sign-release
 # named by the caller's tag so a downloader can prove the digests
 # came from this repository's release workflow.
 #
+# Each gem is then downloaded from rubygems.org, checked against the
+# RubyGems versions API sha256, and its GitHub artifact attestations
+# are fetched with `gh attestation download`. The JSONL bundles are
+# concatenated byte-for-byte (deduplicating identical bundles) into
+# kaleidl-<version>.intoto.jsonl and attached to the release as well.
+# A gem with no attestation is reported and skipped; if no gem is
+# attested the job fails rather than attaching fabricated provenance.
+#
 # Verify a downloaded manifest and gems with:
 #
 #   cosign verify-blob \
@@ -20,6 +29,7 @@ name: sign-release
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
 #     SHA256SUMS
 #   sha256sum -c SHA256SUMS --ignore-missing
+#   gh attestation verify kaleidl-<version>.gem --repo kaleidl/kaleidl-ruby
 #
 # The `release` workflow calls this as a reusable workflow (job `sign`)
 # right after it creates the tag and the GitHub Release. To backfill
@@ -54,8 +64,11 @@ jobs:
     name: Sign release checksums
     runs-on: ubuntu-latest
     permissions:
-      # contents: write attaches SHA256SUMS and its Sigstore bundle to
-      # the GitHub Release.
+      # attestations: read lets `gh attestation download` fetch the
+      # gems' build attestations from this repository.
+      attestations: read
+      # contents: write attaches SHA256SUMS, its Sigstore bundle and
+      # kaleidl-<version>.intoto.jsonl to the GitHub Release.
       contents: write
       # id-token: write is the keyless cosign OIDC identity.
       id-token: write
@@ -116,7 +129,75 @@ jobs:
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
             "$dir/SHA256SUMS"
 
-      - name: Attach SHA256SUMS and its Sigstore bundle to the release
+      # Download each published gem from rubygems.org, verify its
+      # sha256 against the RubyGems versions API row used above, and
+      # download its GitHub artifact attestations. The bundles are
+      # appended unchanged to kaleidl-<version>.intoto.jsonl. A single
+      # actions/attest run can cover several gems, so identical bundle
+      # files returned for different gems are included once.
+      - name: Download and verify gem attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/sign"
+          out="$dir/kaleidl-$VERSION.intoto.jsonl"
+          : > "$out"
+          seen="$dir/attestations-seen.sha256"
+          : > "$seen"
+          skipped=()
+          attested=0
+          while read -r sha name; do
+            gemdir="$dir/attest-$name"
+            mkdir -p "$gemdir"
+            curl -fsSL "https://rubygems.org/downloads/$name" -o "$gemdir/$name"
+            actual=$(sha256sum "$gemdir/$name" | awk '{print $1}')
+            if [ "$actual" != "$sha" ]; then
+              echo "::error title=Digest mismatch::$name sha256 $actual does not match RubyGems API $sha"
+              exit 1
+            fi
+            download_out=""
+            if ! download_out=$(cd "$gemdir" && gh attestation download "$name" --repo "$GITHUB_REPOSITORY" 2>&1); then
+              printf '%s\n' "$download_out"
+              if grep -q 'HTTP 404' <<< "$download_out"; then
+                echo "::warning title=No attestation::$name has no attestation in $GITHUB_REPOSITORY; skipping."
+                skipped+=("$name")
+                continue
+              fi
+              echo "::error title=Attestation download failed::gh attestation download failed for $name"
+              exit 1
+            fi
+            printf '%s\n' "$download_out"
+            found=0
+            for bundle in "$gemdir"/*.jsonl; do
+              [ -s "$bundle" ] || continue
+              found=1
+              bundle_sha=$(sha256sum "$bundle" | awk '{print $1}')
+              if grep -qx "$bundle_sha" "$seen"; then
+                continue
+              fi
+              printf '%s\n' "$bundle_sha" >> "$seen"
+              cat "$bundle" >> "$out"
+            done
+            if [ "$found" -eq 0 ]; then
+              echo "::warning title=No attestation bundle::$name returned no JSONL bundle; skipping."
+              skipped+=("$name")
+              continue
+            fi
+            attested=$((attested + 1))
+          done < "$dir/SHA256SUMS"
+          if [ "$attested" -eq 0 ]; then
+            echo "::error title=No attestations::No kaleidl $VERSION gem has a build attestation; refusing to attach kaleidl-$VERSION.intoto.jsonl"
+            exit 1
+          fi
+          if [ "${#skipped[@]}" -gt 0 ]; then
+            echo "::warning title=Skipped gems::No attestation for: ${skipped[*]}"
+          fi
+          jq -e . "$out" > /dev/null
+          echo "Attested $attested gem(s): $(wc -l < "$out") bundle line(s) in kaleidl-$VERSION.intoto.jsonl"
+          ls -l "$out"
+
+      - name: Attach SHA256SUMS, its Sigstore bundle and attestations to the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
@@ -125,4 +206,5 @@ jobs:
           dir="$RUNNER_TEMP/sign"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY"
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            "$dir/SHA256SUMS" "$dir/SHA256SUMS.sigstore.json"
+            "$dir/SHA256SUMS" "$dir/SHA256SUMS.sigstore.json" \
+            "$dir/kaleidl-$VERSION.intoto.jsonl"
