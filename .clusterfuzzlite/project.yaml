@@ -1,0 +1,8 @@
+homepage: "https://www.kaleidl.org"
+main_repo: "https://github.com/kaleidl/kaleidl-ruby"
+language: ruby
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address
+base_os_version: ubuntu-24-04
