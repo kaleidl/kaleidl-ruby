@@ -1,0 +1,57 @@
+name: fuzz
+
+# Nightly ClusterFuzzLite run of the ruzzy/libFuzzer target for the LML
+# parser (kaleidl/kaleidl-ruby#187). The build integration is the
+# .clusterfuzzlite/ directory (Dockerfile, build.sh, project.yaml) and
+# the harness is fuzz/fuzz_lml_parse.rb.
+#
+# The workflow runs on a schedule and on demand only — never on pull
+# requests — so a crash found by fuzzing does not block PR CI. Batch
+# mode is the scheduled-fuzzing mode: crashes and the corpus are
+# uploaded as run artifacts (ClusterFuzzLite's GitHub filestore; no
+# storage repository or PAT is needed).
+#
+# Both actions are google/clusterfuzzlite pinned to the v1 tag's commit
+# (2023-08-09).
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: fuzz
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    name: ClusterFuzzLite (address, libFuzzer)
+    runs-on: ubuntu-latest
+    permissions:
+      # contents: read checks out the repo and lets the actions clone it
+      # into their workspace; actions: read lists the corpus artifact
+      # left by the previous batch run.
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Build fuzzers
+        id: build
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: ruby
+          sanitizer: address
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run fuzzers
+        id: run
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: ruby
+          sanitizer: address
+          fuzz-seconds: 60
+          mode: batch
+          github-token: ${{ secrets.GITHUB_TOKEN }}
