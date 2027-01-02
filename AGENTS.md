@@ -44,7 +44,7 @@ task; Fluent CLDR selectors need `RHOELLA_CLDR_DATA` (CI checks out
 bundle install
 bundle exec rake compile   # builds the magnus extension into lib/kaleidl/
 bundle exec rspec          # the parity + surface suite
-bundle exec ruby tools/coverage.rb   # statement coverage (CI: Linux, Ruby 3.4)
+bundle exec ruby tools/coverage.rb   # statement coverage (CI: Linux, Ruby 4.1)
 ```
 
 Gem packaging (the gem-install smoke CI builds the source gem):
