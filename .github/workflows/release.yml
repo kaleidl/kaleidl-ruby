@@ -19,8 +19,9 @@ name: release
 # After the release job tags the commit and creates the GitHub Release,
 # the `sign` job calls the reusable sign-release.yml workflow to attach
 # SHA256SUMS (the published gems' digests from the RubyGems versions
-# API) and its keyless Sigstore bundle to that release
-# (kaleidl/kaleidl-ruby#185).
+# API), its keyless Sigstore bundle, and kaleidl-<version>.intoto.jsonl
+# (the gems' build attestations) to that release
+# (kaleidl/kaleidl-ruby#185, kaleidl/kaleidl-ruby#194).
 
 on:
   workflow_dispatch:
@@ -332,6 +333,7 @@ jobs:
     needs: release
     if: ${{ !inputs.dry_run }}
     permissions:
+      attestations: read
       contents: write
       id-token: write
     uses: ./.github/workflows/sign-release.yml
