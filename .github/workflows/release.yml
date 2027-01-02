@@ -15,6 +15,12 @@ name: release
 # of a platform gem need no Rust toolchain. The release job packages
 # the plain ruby-platform SOURCE gem (compile on install) alongside and
 # pushes every pkg/*.gem to rubygems.org.
+#
+# After the release job tags the commit and creates the GitHub Release,
+# the `sign` job calls the reusable sign-release.yml workflow to attach
+# SHA256SUMS (the published gems' digests from the RubyGems versions
+# API) and its keyless Sigstore bundle to that release
+# (kaleidl/kaleidl-ruby#185).
 
 on:
   workflow_dispatch:
@@ -177,6 +183,10 @@ jobs:
     name: Release
     needs: build
     runs-on: ubuntu-latest
+    outputs:
+      # The v<version> tag created (or verified) by the release step,
+      # handed to the sign job below (kaleidl/kaleidl-ruby#185).
+      tag: ${{ steps.release.outputs.tag }}
     permissions:
       # contents: write is for the annotated `v<version>` tag and the
       # GitHub Release created after the gems are pushed
@@ -274,6 +284,7 @@ jobs:
       # scorecard.yml. Existing tag/release are verified/updated so a
       # re-dispatch stays idempotent.
       - name: Tag the release and create the GitHub Release
+        id: release
         if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -282,6 +293,7 @@ jobs:
           set -euo pipefail
           version=$(sed -n 's/^  VERSION = "\(.*\)"$/\1/p' lib/kaleidl/version.rb)
           tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           awk -v header="## [$version]" '
             index($0, header) == 1 { found = 1; next }
             found && index($0, "## [") == 1 { exit }
@@ -310,3 +322,18 @@ jobs:
           else
             gh release create "$tag" --verify-tag --title "$tag" --notes-file release-notes.md
           fi
+
+  # Attach SHA256SUMS and its keyless Sigstore bundle to the release the
+  # job above just created (kaleidl/kaleidl-ruby#185). The caller grants
+  # the permissions the reusable workflow's sign job asks for; a dry run
+  # created no tag or release, so it is skipped.
+  sign:
+    name: Sign release checksums
+    needs: release
+    if: ${{ !inputs.dry_run }}
+    permissions:
+      contents: write
+      id-token: write
+    uses: ./.github/workflows/sign-release.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
