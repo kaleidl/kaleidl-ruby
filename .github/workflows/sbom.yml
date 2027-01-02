@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
-          ruby-version: "3.4"
+          ruby-version: "4.1"
       # Gemfile.lock is not committed; resolve it so the SBOM lists the
       # Ruby dependency set a fresh `bundle install` resolves.
       - name: Resolve the dependency lockfile

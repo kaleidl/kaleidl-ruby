@@ -112,7 +112,7 @@ jobs:
 
       - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
-          ruby-version: "3.4"
+          ruby-version: "4.1"
 
       # The rb-sys Dockerfile pins the rake-compiler-dock base image at
       # 1.13.0.rc1, whose Ruby 4.1 cross ruby is 4.1.0-preview1 (ABI 5)
@@ -201,10 +201,10 @@ jobs:
 
       - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
-          ruby-version: "3.4"
+          ruby-version: "4.1"
           # RubyGems 4.1+ auto-attests gem pushes with Sigstore
-          # (kaleidl/kaleidl-ruby#178); the bundled RubyGems of Ruby 3.4
-          # does not.
+          # (kaleidl/kaleidl-ruby#178); `latest` keeps the newest
+          # RubyGems on the Ruby 4.1 release job.
           rubygems: latest
 
       - name: Install gem dependencies
